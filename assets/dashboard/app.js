@@ -467,8 +467,9 @@
     root.appendChild(stage);
 
     const values = rows.map((row) => Math.max(0, row.views));
-    const minValue = Math.min(...values);
-    const maxValue = Math.max(...values, 1);
+    const uniqueValues = [...new Set(values)].sort((left, right) => left - right);
+    const minValue = uniqueValues[0];
+    const maxValue = uniqueValues.at(-1);
     const logMin = Math.log1p(minValue);
     const logMax = Math.log1p(maxValue);
     const logRange = logMax - logMin;
@@ -483,11 +484,14 @@
       value: Math.max(0.008, Math.min(1, level)),
       itemStyle: { color: colors[index], opacity: 1 }
     }));
-    // Spread a wide 30-day range on a log scale so low-play days remain comparable.
+    // Blend day rank with log magnitude so all 30 days remain visually distinct.
     const levelFor = (row) => {
-      if (logRange <= 0.000001) return 0.58;
-      const normalized = (Math.log1p(Math.max(0, row.views)) - logMin) / logRange;
-      const relative = Math.sqrt(Math.max(0, normalized));
+      if (uniqueValues.length <= 1) return 0.58;
+      const rankRelative = uniqueValues.indexOf(row.views) / (uniqueValues.length - 1);
+      const logRelative = logRange > 0.000001
+        ? (Math.log1p(Math.max(0, row.views)) - logMin) / logRange
+        : 0.5;
+      const relative = 0.55 * rankRelative + 0.45 * Math.sqrt(Math.max(0, logRelative));
       return Math.max(0.16, Math.min(1, 0.16 + 0.84 * relative));
     };
     const chart = window.echarts.init(stage, null, { renderer: "canvas" });
