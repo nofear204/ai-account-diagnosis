@@ -66,6 +66,8 @@ Use `peer_percentile` only when the dashboard states the comparison. A phrase su
 
 Rates use `0..1`, not percentages. Counts use integers. Missing data is `null` or an omitted optional block; never use `0` to mean unavailable.
 
+Official Douyin exports can encode unavailable cells as `-`, `--`, `—`, `–`, `/`, `N/A`, or `#N/A`. Importers must normalize these markers to `null`; valid numeric zeroes and unit suffixes such as `万` and `亿` remain unchanged.
+
 `daily_trend` is optional and contains one row per actual reporting day. Required row fields are `date` and `views`. Optional fields include `followers`, `leads`, `posts`, `likes`, `shares`, `comments`, `five_second_completion_rate`, `two_second_bounce_rate`, `cover_click_rate`, and `average_watch_seconds`. The dashboard runs its day-by-day wave replay only when at least seven daily rows are supplied. Its readout shows the daily play count plus followers/leads when present; an official short-video export without those fields falls back to daily likes and comments. Weekly or period summaries must not be expanded into invented daily points. Synthetic demonstration rows must remain under the synthetic data mode.
 
 Required core metrics for a complete diagnosis:

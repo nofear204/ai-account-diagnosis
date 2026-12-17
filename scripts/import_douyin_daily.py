@@ -25,9 +25,20 @@ COLUMN_MAP = {
     "平均播放时长": "average_watch_seconds",
 }
 
+MISSING_MARKERS = {"-", "--", "—", "–", "/", "N/A", "n/a", "#N/A"}
+
+
+def is_missing(value: Any) -> bool:
+    if value is None:
+        return True
+    if isinstance(value, str):
+        stripped = value.strip()
+        return stripped == "" or stripped in MISSING_MARKERS
+    return False
+
 
 def parse_count(value: Any) -> int | None:
-    if value is None or value == "":
+    if is_missing(value):
         return None
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return int(round(value))
@@ -40,7 +51,7 @@ def parse_count(value: Any) -> int | None:
 
 
 def parse_ratio(value: Any) -> float | None:
-    if value is None or value == "":
+    if is_missing(value):
         return None
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return round(float(value), 6)
@@ -51,7 +62,7 @@ def parse_ratio(value: Any) -> float | None:
 
 
 def parse_seconds(value: Any) -> float | None:
-    if value is None or value == "":
+    if is_missing(value):
         return None
     match = re.search(r"-?\d+(?:\.\d+)?", str(value))
     return round(float(match.group(0)), 4) if match else None
@@ -86,7 +97,7 @@ def load_rows(path: Path) -> list[dict[str, Any]]:
         indexes = {COLUMN_MAP[header]: headers.index(header) for header in COLUMN_MAP}
         rows: list[dict[str, Any]] = []
         for raw in values:
-            if raw[indexes["date"]] in (None, ""):
+            if is_missing(raw[indexes["date"]]):
                 continue
             rows.append(
                 {

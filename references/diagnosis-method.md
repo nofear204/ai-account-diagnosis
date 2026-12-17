@@ -51,3 +51,7 @@ Actions are generated in the same order as the ranked bottlenecks. Each move has
 
 The seven-day plan is a sequence of small edits, publishing and review tasks. It is a recommendation, not proof of guaranteed growth.
 
+The consultation-entry template is enabled only when the conversion dimension has a score and a positive lead target is supplied. When conversion is missing or the target is empty, the seven-day plan becomes an evidence-based experiment: define a baseline, change one variable, preserve controls, record available metrics, name data gaps, run a second small test, and compare the same reporting period. Missing conversion data must not silently turn “consultation” into the default goal. If a scored conversion dimension has no target, its action is explicitly labeled as a hypothesis.
+
+Growth recommendations must not invent a service or offer. If a high-growth account has no supplied offer, the action asks the owner to confirm the real service before aligning the profile and pinned content, and checks follower/profile metrics rather than unmeasured consultations.
+

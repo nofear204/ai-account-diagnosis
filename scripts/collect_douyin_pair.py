@@ -278,7 +278,11 @@ def main() -> int:
     parser.add_argument("--profile", type=Path, default=Path(".state/browser-profile/douyin"))
     parser.add_argument("--output-dir", type=Path, default=Path("out/auto-collect"))
     parser.add_argument("--timeout", type=int, default=300)
-    parser.add_argument("--browser", type=Path)
+    parser.add_argument(
+        "--browser",
+        type=Path,
+        help="browser executable path, or alias: edge / chrome",
+    )
     parser.add_argument("--demo-delay", type=float, default=0.0)
     parser.add_argument("--status-file", type=Path)
     parser.add_argument("--no-auto-export", action="store_true")

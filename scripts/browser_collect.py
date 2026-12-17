@@ -35,15 +35,39 @@ def free_local_port() -> int:
         return int(sock.getsockname()[1])
 
 
-def browser_path(explicit: Path | None) -> Path:
-    if explicit:
-        return explicit
-    candidates = [
-        Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"),
-        Path(r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"),
-        Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
-        Path(r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"),
-    ]
+EDGE_CANDIDATES = [
+    Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"),
+    Path(r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"),
+]
+CHROME_CANDIDATES = [
+    Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
+    Path(r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"),
+]
+
+
+def _first_existing(candidates: list[Path], label: str) -> Path:
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+    raise FileNotFoundError(f"{label} executable was not found")
+
+
+def browser_path(explicit: str | Path | None) -> Path:
+    if explicit is not None and str(explicit).strip():
+        reference = str(explicit).strip().strip('"')
+        alias = reference.lower()
+        if alias in {"edge", "msedge", "microsoft-edge"}:
+            return _first_existing(EDGE_CANDIDATES, "Microsoft Edge")
+        if alias in {"chrome", "google-chrome"}:
+            return _first_existing(CHROME_CANDIDATES, "Google Chrome")
+        path = Path(reference).expanduser()
+        if not path.is_file():
+            raise FileNotFoundError(
+                f"browser executable was not found: {reference}; "
+                "pass an executable path or use edge/chrome"
+            )
+        return path.resolve()
+    candidates = [*EDGE_CANDIDATES, *CHROME_CANDIDATES]
     for candidate in candidates:
         if candidate.exists():
             return candidate
@@ -77,7 +101,11 @@ def main() -> int:
     parser.add_argument("--url", default="https://creator.douyin.com/", help="official dashboard entry")
     parser.add_argument("--output", type=Path, default=Path(".state/raw/dashboard-snapshot.json"))
     parser.add_argument("--profile", type=Path, default=Path(".state/browser-profile/douyin"))
-    parser.add_argument("--browser", type=Path, help="Edge or Chrome executable")
+    parser.add_argument(
+        "--browser",
+        type=Path,
+        help="browser executable path, or alias: edge / chrome",
+    )
     args = parser.parse_args()
 
     try:

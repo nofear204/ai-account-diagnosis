@@ -79,10 +79,14 @@ def main() -> int:
     parser.add_argument(
         "--serve-after-complete",
         type=float,
-        default=12.0,
-        help="keep the local report served this many seconds after completion; 0 keeps it open until Ctrl+C",
+        default=45.0,
+        help="seconds to keep the local report served after completion (default: 45; 0 keeps it open until Ctrl+C)",
     )
-    parser.add_argument("--browser", type=Path)
+    parser.add_argument(
+        "--browser",
+        type=Path,
+        help="browser executable path, or alias: edge / chrome",
+    )
     parser.add_argument("--demo-delay", type=float, default=0.0)
     parser.add_argument("--report-id", default="REAL-DOUYIN-001")
     parser.add_argument("--industry", default="未填写")

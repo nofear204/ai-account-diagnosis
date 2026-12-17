@@ -505,6 +505,10 @@ def issue_copy(dim: dict[str, Any]) -> dict[str, str]:
 def action_copy(dim_id: str, data: dict[str, Any], dim: dict[str, Any]) -> dict[str, str]:
     keyword = str((data.get("actions") or {}).get("offer_keyword") or "诊断")
     metrics = data.get("metrics", {})
+    has_conversion_measurement = number((metrics.get("lead_conversion_rate") or {}).get("value")) is not None
+    lead_target = number((metrics.get("qualified_leads") or {}).get("target"))
+    if lead_target is None:
+        lead_target = number((data.get("actions") or {}).get("target_leads"))
     weakest = min(
         (item for item in dim["components"] if item["score"] is not None),
         key=lambda item: item["score"],
@@ -520,6 +524,20 @@ def action_copy(dim_id: str, data: dict[str, Any], dim: dict[str, Any]) -> dict[
         conversion = (metrics.get("lead_conversion_rate") or {})
         now = display_value(number(conversion.get("value")), "ratio")
         target_rate = number(conversion.get("benchmark"))
+        if lead_target is None:
+            return {
+                "dimension": "conversion",
+                "title": "测试一个更清楚的行动入口",
+                "evidence": evidence,
+                "change": (
+                    f"把这当作待验证假设：先确认账号实际使用的行动入口，再选 3 条高意向内容，"
+                    f"测试“适合谁 + 能得到什么 + 评论「{keyword}」”的结构，不把咨询当成既定目标。"
+                ),
+                "check": (
+                    f"7 天后记录咨询转化率能否从 {now} 出现可验证变化，并保留统计口径；"
+                    "若转化来源仍不完整，先补齐口径，不把短期波动当成结论。"
+                ),
+            }
         check_target = f"{target_rate:.1%}" if target_rate is not None else "基准值"
         return {
             "dimension": "conversion",
@@ -566,12 +584,17 @@ def action_copy(dim_id: str, data: dict[str, Any], dim: dict[str, Any]) -> dict[
             "check": f"连续 7 天记录完播与互动变化，下一周期先做到{check}。",
         }
     if dim_id == "audience":
+        check = (
+            "下一次复盘时，三类意向的占比和各自咨询转化都能单独看到。"
+            if has_conversion_measurement
+            else "下一次复盘时，三类意向的占比和主页行为能单独看到；若之后补到咨询数据，再检验转化差异。"
+        )
         return {
             "dimension": "audience",
             "title": "把高意向观众单独接出来",
             "evidence": evidence,
             "change": "在内容结尾与主页使用一个明确的问题筛选意向，再用不同回复区分转岗、提效和副业探索。",
-            "check": "下一次复盘时，三类意向的占比和各自咨询转化都能单独看到。",
+            "check": check,
         }
     if dim_id == "growth":
         if dim["score"] is not None and dim["score"] < 30:
@@ -583,13 +606,29 @@ def action_copy(dim_id: str, data: dict[str, Any], dim: dict[str, Any]) -> dict[
                 "check": "下一周期先看投稿量能否从 0 恢复，再看净增粉丝和主页关注转化是否出现非零变化。",
             }
         if dim["score"] is not None and dim["score"] >= 80:
-            offer = str((data.get("account") or {}).get("offer") or "核心服务")
+            offer = str((data.get("account") or {}).get("offer") or "").strip()
+            if not offer:
+                return {
+                    "dimension": "growth",
+                    "title": "保持增长节奏，先把主页理由说清楚",
+                    "evidence": evidence,
+                    "change": (
+                        "保留当前有效选题和更新频率，先确认真实要承接的服务，再把主页简介、"
+                        "置顶内容和置顶评论统一指向它；未确认前不新增服务承诺。"
+                    ),
+                    "check": "连续观察 7 天的主页访问、净增粉丝和主页关注转化，确认关注理由是否更清楚。",
+                }
+            check = (
+                "连续观察 7 天的主页访问、净增粉丝和有效咨询，确认增长能继续向后一层流动。"
+                if has_conversion_measurement
+                else "连续观察 7 天的主页访问、净增粉丝和主页关注转化，确认关注理由是否更清楚。"
+            )
             return {
                 "dimension": "growth",
                 "title": "保持增长节奏，把主页接到明确服务",
                 "evidence": evidence,
                 "change": f"保留当前有效选题和更新频率，把主页简介、置顶内容和置顶评论统一指向「{offer}」，让新观众知道关注后下一步能获得什么。",
-                "check": "连续观察 7 天的主页访问、净增粉丝和有效咨询，确认增长能继续向后一层流动。",
+                "check": check,
             }
         return {
             "dimension": "growth",
@@ -607,6 +646,57 @@ def action_copy(dim_id: str, data: dict[str, Any], dim: dict[str, Any]) -> dict[
     }
 
 
+def experiment_plan(moves: list[dict[str, Any]]) -> tuple[str, list[dict[str, str]]]:
+    primary = moves[0] if moves else None
+    secondary = moves[1] if len(moves) > 1 else None
+    if primary:
+        evidence = primary["evidence"]
+        change = primary["change"]
+        check = primary["check"]
+    else:
+        evidence = "当前没有可评分维度"
+        change = "先确认一份来源明确、周期一致的数据，再选择一个指标做小范围改动。"
+        check = "对照实验前后同一指标的变化，不把缺失数据当成零。"
+    second_change = (
+        secondary["change"]
+        if secondary
+        else "保持同一衡量方式，再测试一个内容或主页变量，不同时改动选题、发布时间和入口。"
+    )
+    days = [
+        {
+            "day": "D1",
+            "title": "确认实验基线",
+            "task": f"只使用已取得数据，记录首要证据：{evidence}；不把缺失维度当成零。",
+        },
+        {"day": "D2", "title": "只改一个变量", "task": change},
+        {
+            "day": "D3",
+            "title": "保留对照条件",
+            "task": "其他选题、发布时间和主页信息尽量保持不变，避免同时改变多个变量。",
+        },
+        {
+            "day": "D4",
+            "title": "记录第一批变化",
+            "task": "记录已具备来源的播放、完播、互动或主页行为变化，不用尚未测量的咨询目标代替可测指标。",
+        },
+        {
+            "day": "D5",
+            "title": "标出证据缺口",
+            "task": "列出仍为未提供的转化、受众或流量数据；能补充官方导出或明确来源时再纳入。",
+        },
+        {"day": "D6", "title": "做第二次小实验", "task": second_change},
+        {
+            "day": "D7",
+            "title": "按同一口径复盘",
+            "task": (
+                f"重新使用相同周期的数据，对照实验前基线；{check} "
+                "只有补齐转化数据后，才把咨询入口列为待验证假设。"
+            ),
+        },
+    ]
+    return "7 天做一轮有证据的改进实验", days
+
+
 def build_actions(data: dict[str, Any], ranked: list[dict[str, Any]]) -> dict[str, Any]:
     moves: list[dict[str, Any]] = []
     for index, dim in enumerate(ranked[:3], start=1):
@@ -617,6 +707,18 @@ def build_actions(data: dict[str, Any], ranked: list[dict[str, Any]]) -> dict[st
 
     keyword = str((data.get("actions") or {}).get("offer_keyword") or "诊断")
     target = number((data.get("metrics", {}).get("qualified_leads") or {}).get("target"))
+    if target is None:
+        target = number((data.get("actions") or {}).get("target_leads"))
+    conversion_scored = any(dim["id"] == "conversion" for dim in ranked)
+    consultation_ready = conversion_scored and target is not None and target > 0
+    if not consultation_ready:
+        headline, days = experiment_plan(moves)
+        return {
+            "headline": headline,
+            "priority_moves": moves,
+            "days": days,
+        }
+
     target_clause = (
         f"下一阶段总目标保持 {target:.0f} 条有效咨询"
         if target is not None
