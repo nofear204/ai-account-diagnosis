@@ -1,0 +1,742 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#000000">
+  <title>AI 自动化账号诊断 · 正在扫描</title>
+  <style>
+    @font-face {
+      font-family: "Barlow Condensed";
+      font-style: normal;
+      font-weight: 600;
+      font-display: swap;
+      src: url("fonts/barlow-condensed-600-latin.woff2") format("woff2");
+      unicode-range: U+0000-00FF;
+    }
+    @font-face {
+      font-family: "Barlow Condensed";
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url("fonts/barlow-condensed-700-latin.woff2") format("woff2");
+      unicode-range: U+0000-00FF;
+    }
+
+    :root {
+      --bg: #000;
+      --surface: #080808;
+      --text: #f5f5f5;
+      --muted: #a3a3a3;
+      --faint: #858585;
+      --line: rgba(255, 255, 255, 0.11);
+      --lime: #ccff4d;
+      --mint: #77e6d4;
+      --amber: #ffd166;
+      --coral: #ff7867;
+      --ink: #050505;
+      --ui: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+      --number: "Barlow Condensed", "Microsoft YaHei UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html,
+    body {
+      width: 100%;
+      min-height: 100%;
+      margin: 0;
+      background: var(--bg);
+    }
+
+    body {
+      color: var(--text);
+      font-family: var(--ui);
+      overflow: hidden;
+    }
+
+    .scan-shell {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      grid-template-columns: minmax(360px, 0.9fr) minmax(420px, 1.1fr);
+      align-items: center;
+      gap: clamp(32px, 6vw, 96px);
+      padding: clamp(28px, 6vw, 96px);
+      background: var(--bg);
+    }
+
+    .scan-shell::before,
+    .scan-shell::after {
+      position: absolute;
+      content: "";
+      pointer-events: none;
+    }
+
+    .scan-shell::before {
+      inset: 24px;
+      border: 1px solid var(--line);
+      border-radius: 24px;
+    }
+
+    .scan-shell::after {
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 2px;
+      background: var(--lime);
+      opacity: 0.65;
+      animation: overlay-scan 2.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    }
+
+    .scan-frame {
+      position: relative;
+      width: min(42vw, 480px);
+      aspect-ratio: 1;
+      justify-self: center;
+    }
+
+    .scan-orbit,
+    .scan-beam,
+    .scan-core {
+      position: absolute;
+      border-radius: 50%;
+    }
+
+    .scan-orbit {
+      inset: 0;
+      border: 1px solid rgba(119, 230, 212, 0.4);
+    }
+
+    .scan-orbit::before,
+    .scan-orbit::after {
+      position: absolute;
+      content: "";
+      border-radius: 50%;
+    }
+
+    .scan-orbit::before {
+      inset: 12%;
+      border: 1px solid rgba(204, 255, 77, 0.36);
+    }
+
+    .scan-orbit::after {
+      inset: 26%;
+      border: 1px dashed rgba(245, 245, 245, 0.24);
+      animation: orbit-spin 9s linear infinite reverse;
+    }
+
+    .scan-beam {
+      inset: 5%;
+      background: conic-gradient(from 20deg, transparent 0 72%, rgba(204, 255, 77, 0.05) 77%, rgba(204, 255, 77, 0.95) 99.5%, transparent 100%);
+      mask: radial-gradient(circle, transparent 0 49%, #000 50% 100%);
+      animation: orbit-spin 2.2s linear infinite;
+    }
+
+    .scan-core {
+      inset: 35%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(204, 255, 77, 0.5);
+      color: var(--lime);
+      background: var(--surface);
+      font-family: var(--number);
+      font-size: clamp(44px, 5vw, 76px);
+      font-weight: 600;
+      line-height: 1;
+    }
+
+    .scan-core small {
+      margin: 8px 0 0 4px;
+      font-size: 0.45em;
+    }
+
+    .scan-copy {
+      position: relative;
+      z-index: 1;
+      max-width: 700px;
+    }
+
+    .scan-brand {
+      margin: 0 0 24px;
+      color: var(--lime);
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+    }
+
+    .scan-copy h1 {
+      max-width: 12ch;
+      margin: 0;
+      font-size: clamp(40px, 6vw, 88px);
+      font-weight: 800;
+      line-height: 1.02;
+      letter-spacing: -0.035em;
+      text-wrap: balance;
+    }
+
+    .scan-detail {
+      max-width: 54ch;
+      margin: 24px 0 0;
+      color: var(--muted);
+      font-size: clamp(16px, 1.4vw, 21px);
+      line-height: 1.6;
+    }
+
+    .scan-steps {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 42px;
+    }
+
+    .scan-steps span {
+      padding: 8px 14px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--faint);
+      font-size: 13px;
+      transition: color 240ms cubic-bezier(0.16, 1, 0.3, 1), background-color 240ms cubic-bezier(0.16, 1, 0.3, 1), border-color 240ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .scan-steps span.is-done {
+      border-color: rgba(119, 230, 212, 0.35);
+      color: var(--mint);
+    }
+
+    .scan-steps span.is-active {
+      border-color: var(--lime);
+      color: var(--ink);
+      background: var(--lime);
+      font-weight: 700;
+    }
+
+    .scan-action {
+      position: absolute;
+      right: clamp(28px, 5vw, 72px);
+      bottom: clamp(28px, 5vw, 64px);
+      min-height: 40px;
+      padding: 8px 14px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      color: var(--muted);
+      background: transparent;
+      font: 700 13px var(--ui);
+      cursor: pointer;
+    }
+
+    .scan-action:disabled {
+      cursor: wait;
+      opacity: 0.62;
+    }
+
+    .scan-action[hidden] {
+      display: none;
+    }
+
+    .export-gate {
+      max-width: 620px;
+      margin-top: 24px;
+      padding-top: 22px;
+      border-top: 1px solid var(--line);
+    }
+
+    .export-gate[hidden] {
+      display: none;
+    }
+
+    .export-gate__head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .export-gate__mark {
+      display: grid;
+      width: 34px;
+      height: 34px;
+      flex: 0 0 auto;
+      place-items: center;
+      border: 1px solid rgba(255, 209, 102, 0.46);
+      border-radius: 9px;
+      color: var(--amber);
+      background: rgba(255, 209, 102, 0.06);
+    }
+
+    .export-gate__mark svg,
+    .export-picker__icon svg {
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 1.8;
+    }
+
+    .export-gate__head strong,
+    .export-gate__head span {
+      display: block;
+    }
+
+    .export-gate__head strong {
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    .export-gate__head span {
+      margin-top: 2px;
+      color: var(--faint);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .export-picker {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 64px;
+      margin-top: 14px;
+      padding: 11px 14px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--surface);
+      cursor: pointer;
+      transition: border-color 220ms cubic-bezier(0.16, 1, 0.3, 1), background-color 220ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .export-picker:hover {
+      border-color: rgba(255, 255, 255, 0.24);
+      background: #0d0d0d;
+    }
+
+    .export-picker:focus-within {
+      outline: 3px solid var(--lime);
+      outline-offset: 3px;
+    }
+
+    .export-picker.is-invalid {
+      border-color: rgba(255, 120, 103, 0.62);
+    }
+
+    .export-picker input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .export-picker__icon {
+      display: grid;
+      width: 34px;
+      height: 34px;
+      flex: 0 0 auto;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      color: var(--lime);
+    }
+
+    .export-picker__copy {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .export-picker__copy strong,
+    .export-picker__copy small {
+      display: block;
+    }
+
+    .export-picker__copy strong {
+      overflow: hidden;
+      color: var(--text);
+      font-size: 14px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .export-picker__copy small {
+      margin-top: 2px;
+      color: var(--faint);
+      font-size: 11px;
+    }
+
+    .export-picker__state {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .export-error {
+      margin: 10px 0 0;
+      color: #ff9b8c;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .export-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      margin-top: 12px;
+    }
+
+    .export-submit,
+    .export-skip {
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: 9px;
+      font: 700 13px var(--ui);
+      cursor: pointer;
+      transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
+    }
+
+    .export-submit {
+      border: 1px solid var(--lime);
+      color: var(--ink);
+      background: var(--lime);
+    }
+
+    .export-submit:hover:not(:disabled) {
+      background: #e0ff78;
+      transform: translateY(-1px);
+    }
+
+    .export-skip {
+      border: 1px solid var(--line);
+      color: var(--muted);
+      background: transparent;
+    }
+
+    .export-skip:hover:not(:disabled) {
+      border-color: rgba(255, 255, 255, 0.25);
+      color: var(--text);
+    }
+
+    .export-submit:focus-visible,
+    .export-skip:focus-visible {
+      outline: 3px solid var(--text);
+      outline-offset: 3px;
+    }
+
+    .export-submit:disabled,
+    .export-skip:disabled {
+      cursor: wait;
+      opacity: 0.52;
+      transform: none;
+    }
+
+    .scan-shell.is-export-gate::after {
+      background: var(--amber);
+    }
+
+    .scan-shell.is-export-gate .scan-orbit::after,
+    .scan-shell.is-export-gate .scan-beam {
+      animation-play-state: paused;
+    }
+
+    .scan-shell.is-export-gate .scan-beam {
+      opacity: 0.42;
+    }
+
+    .scan-shell.is-export-gate .scan-core {
+      border-color: rgba(255, 209, 102, 0.54);
+      color: var(--amber);
+    }
+
+    .scan-shell.is-export-gate .scan-copy h1 {
+      max-width: 15ch;
+      font-size: clamp(36px, 4.5vw, 68px);
+    }
+
+    .scan-shell.is-export-gate .scan-steps {
+      margin-top: 22px;
+    }
+
+    .is-error .scan-copy h1 { color: var(--amber); }
+
+    @keyframes orbit-spin { to { transform: rotate(360deg); } }
+    @keyframes overlay-scan {
+      from { transform: translateX(-2px); opacity: 0; }
+      20% { opacity: 0.7; }
+      to { transform: translateX(100vw); opacity: 0; }
+    }
+
+    @media (max-width: 760px) {
+      body { overflow: auto; }
+      .scan-shell {
+        position: relative;
+        grid-template-columns: 1fr;
+        align-content: center;
+        gap: 16px;
+        min-height: 100vh;
+        padding: 30px 20px 84px;
+      }
+      .scan-frame { width: min(68vw, 310px); }
+      .scan-copy h1 { font-size: 38px; }
+      .scan-steps { margin-top: 26px; }
+      .scan-action { right: 50%; bottom: 26px; transform: translateX(50%); }
+      .scan-shell.is-export-gate .scan-copy h1 { font-size: 34px; }
+      .export-actions > * { flex: 1 1 100%; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="scan-shell" id="scanShell" aria-live="polite">
+    <div class="scan-frame" aria-hidden="true">
+      <div class="scan-orbit"></div>
+      <div class="scan-beam"></div>
+      <div class="scan-core"><span id="scanPercent">00</span><small>%</small></div>
+    </div>
+    <section class="scan-copy">
+      <p class="scan-brand">AI 自动化账号诊断</p>
+      <h1 id="scanPhase">等待账号扫码登录</h1>
+      <p class="scan-detail" id="scanDetail">在 Edge 中扫码并在手机上确认，登录完成后会自动开始扫描。</p>
+      <div class="scan-steps" aria-label="诊断阶段">
+        <span>数据校准</span>
+        <span>基准对照</span>
+        <span>瓶颈定位</span>
+        <span>行动生成</span>
+      </div>
+      <form class="export-gate" id="exportGate" hidden>
+        <div class="export-gate__head">
+          <span class="export-gate__mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 3v12"></path><path d="m7.5 10.5 4.5 4.5 4.5-4.5"></path><path d="M5 20h14"></path></svg>
+          </span>
+          <div>
+            <strong>选择 30 天导出表</strong>
+            <span>上传后会自动接入诊断与海浪；没有文件也可以继续基础报告。</span>
+          </div>
+        </div>
+        <label class="export-picker" id="exportPicker" for="exportFile">
+          <span class="export-picker__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 16V4"></path><path d="m7.5 8.5 4.5-4.5 4.5 4.5"></path><path d="M5 20h14"></path></svg>
+          </span>
+          <span class="export-picker__copy">
+            <strong id="exportFileName">选择官方 Excel 文件</strong>
+            <small>《数据表现_短视频全量指标.xlsx》· 最大 25 MB</small>
+          </span>
+          <span class="export-picker__state" id="exportPickerState">选择文件</span>
+          <input id="exportFile" name="dailyExport" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+        </label>
+        <p class="export-error" id="exportError" role="alert" hidden></p>
+        <div class="export-actions">
+          <button class="export-submit" id="exportUpload" type="submit" disabled>上传并继续</button>
+          <button class="export-skip" id="exportSkip" type="button">没有 Excel，继续基础报告</button>
+        </div>
+      </form>
+    </section>
+    <button class="scan-action" id="scanAction" type="button" disabled>等待诊断完成</button>
+  </main>
+  <script>
+    (() => {
+      const percent = document.querySelector("#scanPercent");
+      const phase = document.querySelector("#scanPhase");
+      const detail = document.querySelector("#scanDetail");
+      const steps = Array.from(document.querySelectorAll(".scan-steps span"));
+      const action = document.querySelector("#scanAction");
+      const shell = document.querySelector("#scanShell");
+      const exportGate = document.querySelector("#exportGate");
+      const exportFile = document.querySelector("#exportFile");
+      const exportPicker = document.querySelector("#exportPicker");
+      const exportFileName = document.querySelector("#exportFileName");
+      const exportPickerState = document.querySelector("#exportPickerState");
+      const exportUpload = document.querySelector("#exportUpload");
+      const exportSkip = document.querySelector("#exportSkip");
+      const exportError = document.querySelector("#exportError");
+      let latestProgress = 0;
+      let redirected = false;
+      let latestStatus = {};
+      let exportGateShown = false;
+      let exportBusy = false;
+
+      function setExportError(message) {
+        exportError.textContent = message || "";
+        exportError.hidden = !message;
+        exportPicker.classList.toggle("is-invalid", Boolean(message));
+      }
+
+      function validateSelectedExport() {
+        const file = exportFile.files && exportFile.files[0];
+        if (!file) {
+          exportFileName.textContent = "选择官方 Excel 文件";
+          exportPickerState.textContent = "选择文件";
+          exportUpload.disabled = true;
+          setExportError("");
+          return false;
+        }
+        exportFileName.textContent = file.name;
+        if (!file.name.toLowerCase().endsWith(".xlsx")) {
+          exportPickerState.textContent = "格式不符";
+          exportUpload.disabled = true;
+          setExportError("请选择 .xlsx 格式的抖音官方导出文件。");
+          return false;
+        }
+        if (file.size > 25 * 1024 * 1024) {
+          exportPickerState.textContent = "文件过大";
+          exportUpload.disabled = true;
+          setExportError("文件超过 25 MB，请确认选择的是官方 30 天全量指标导出。");
+          return false;
+        }
+        exportPickerState.textContent = `${Math.max(1, Math.round(file.size / 1024))} KB`;
+        exportUpload.disabled = exportBusy;
+        setExportError("");
+        return true;
+      }
+
+      function renderStatus(status) {
+        latestStatus = status || {};
+        const progress = Math.max(0, Math.min(100, Number(status.progress) || 0));
+        latestProgress = Math.max(latestProgress, progress);
+        percent.textContent = String(Math.round(latestProgress)).padStart(2, "0");
+        const nextPhase = status.phase || "正在扫描账号";
+        const nextDetail = status.detail || "正在读取授权数据并生成诊断。";
+        const phaseChanged = phase.textContent !== nextPhase;
+        const exportMode = status.state === "needs_export";
+        if (!(exportBusy && exportMode)) {
+          phase.textContent = nextPhase;
+          detail.textContent = nextDetail;
+        }
+        if (phaseChanged && phase.animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          phase.animate(
+            [{ opacity: 0, transform: "translateY(18px)" }, { opacity: 1, transform: "translateY(0)" }],
+            { duration: 560, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }
+          );
+          detail.animate(
+            [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "translateY(0)" }],
+            { duration: 480, delay: 70, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "both" }
+          );
+        }
+        shell.classList.toggle("is-error", status.state === "error");
+        shell.classList.toggle("is-export-gate", exportMode);
+        action.hidden = exportMode;
+        if (exportMode && !exportGateShown) {
+          exportGate.hidden = false;
+          exportGateShown = true;
+          if (exportGate.animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            exportGate.animate(
+              [{ opacity: 0, transform: "translateY(16px)" }, { opacity: 1, transform: "translateY(0)" }],
+              { duration: 560, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }
+            );
+          }
+        } else if (!exportMode) {
+          exportGate.hidden = true;
+          exportGateShown = false;
+        }
+        const activeStep = Math.max(0, Math.min(3, Number(status.step) || 0));
+        steps.forEach((step, index) => {
+          step.classList.toggle("is-active", status.state !== "complete" && index === activeStep);
+          step.classList.toggle("is-done", status.state === "complete" || index < activeStep);
+        });
+        if (status.state === "complete") {
+          action.disabled = false;
+          action.textContent = "进入最终驾驶舱";
+          if (!redirected) {
+            redirected = true;
+            const target = status.report_url || "report/index.html?reveal=1";
+            window.setTimeout(() => window.location.replace(target), 650);
+          }
+        } else if (status.state === "error") {
+          action.disabled = false;
+          action.textContent = "重新等待诊断";
+        }
+      }
+
+      exportFile.addEventListener("change", validateSelectedExport);
+
+      exportGate.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!validateSelectedExport() || exportBusy) return;
+        const file = exportFile.files[0];
+        exportBusy = true;
+        exportUpload.disabled = true;
+        exportSkip.disabled = true;
+        exportUpload.textContent = "正在校验 Excel…";
+        exportPickerState.textContent = "上传中";
+        setExportError("");
+        try {
+          const endpoint = latestStatus.upload_url || "/api/upload-export";
+          const response = await fetch(endpoint, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              "X-Filename": encodeURIComponent(file.name)
+            },
+            body: file
+          });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok || !payload.ok) {
+            throw new Error(payload.message || "上传失败，请确认文件后重试。");
+          }
+          exportUpload.textContent = "已校验，正在继续";
+          exportPickerState.textContent = `${payload.row_count} 天`;
+          phase.textContent = "30天数据上传成功";
+          detail.textContent = `已读取 ${payload.date_start} 至 ${payload.date_end} 的官方逐日指标，正在接入诊断报告。`;
+        } catch (error) {
+          exportBusy = false;
+          exportSkip.disabled = false;
+          exportUpload.disabled = false;
+          exportUpload.textContent = "重新上传";
+          exportPickerState.textContent = "需重选";
+          setExportError(error.message || "上传失败，请重新选择官方导出文件。");
+        }
+      });
+
+      exportSkip.addEventListener("click", async () => {
+        if (exportBusy) return;
+        exportBusy = true;
+        exportSkip.disabled = true;
+        exportUpload.disabled = true;
+        exportSkip.textContent = "正在继续基础报告…";
+        setExportError("");
+        try {
+          const endpoint = latestStatus.skip_url || "/api/skip-export";
+          const response = await fetch(endpoint, { method: "POST" });
+          if (!response.ok) throw new Error("当前页面没有连接到自动流程。");
+          phase.textContent = "先使用当前可见数据";
+          detail.textContent = "不加入30天逐日数据，报告继续生成，并保留所有已取得的真实数据。";
+        } catch (error) {
+          exportBusy = false;
+          exportSkip.disabled = false;
+          exportSkip.textContent = "没有 Excel，继续基础报告";
+          setExportError("无法连接本地流程，请从 run_douyin_flow 打开的页面操作。");
+        }
+      });
+
+      action.addEventListener("click", () => {
+        if (shell.classList.contains("is-error")) {
+          window.location.reload();
+        } else {
+          window.location.replace("report/index.html?reveal=1");
+        }
+      });
+
+      async function poll() {
+        try {
+          const response = await fetch(`status.json?t=${Date.now()}`, { cache: "no-store" });
+          if (response.ok) renderStatus(await response.json());
+        } catch (error) {
+          // A missing first status file simply means the automation has not started yet.
+        }
+        window.setTimeout(poll, 450);
+      }
+
+      poll();
+    })();
+  </script>
+</body>
+</html>

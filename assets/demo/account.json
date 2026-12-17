@@ -1,0 +1,335 @@
+{
+  "schema_version": 1,
+  "account": {
+    "name": "变量增长实验室",
+    "handle": "变量研究所",
+    "avatar_mark": "变",
+    "platform": "抖音",
+    "platform_code": "douyin",
+    "industry": "职场技能",
+    "offer": "数据分析实战课",
+    "goal": "30 天内获得 320 条有效咨询",
+    "period_start": "2026-11-17",
+    "period_end": "2026-12-16",
+    "report_id": "DEMO-20261217-001",
+    "previous_score": 68.5
+  },
+  "data_quality": {
+    "mode": "synthetic_demo",
+    "label": "SAMPLE · 合成示例数据",
+    "detail": "账号指标、内容明细与行业参考值均为演示流程而合成，不代表真实账号或真实行业统计。",
+    "sources": [
+      {
+        "name": "账号经营演示数据",
+        "type": "synthetic",
+        "captured_at": "2026-12-17T09:30:00+08:00"
+      },
+      {
+        "name": "内容明细演示数据",
+        "type": "synthetic",
+        "captured_at": "2026-12-17T09:30:00+08:00"
+      },
+      {
+        "name": "职场技能参考基准",
+        "type": "synthetic_benchmark",
+        "captured_at": "2026-12-10T12:00:00+08:00",
+        "period": "演示周期",
+        "method": "按 2.5万–3.5万粉知识技能账号合成的演示参考值"
+      }
+    ]
+  },
+  "metrics": {
+    "views": {
+      "value": 1280000,
+      "previous": 1078000,
+      "unit": "count",
+      "source": "账号经营演示数据"
+    },
+    "followers": {
+      "current": 28640,
+      "start": 27002,
+      "unit": "count",
+      "source": "账号经营演示数据"
+    },
+    "follower_growth_rate": {
+      "unit": "ratio",
+      "benchmark": 0.05,
+      "top_quartile": 0.08,
+      "source": "由账号期初与期末关注数计算"
+    },
+    "posts": {
+      "published": 18,
+      "target": 22,
+      "unit": "count",
+      "source": "内容明细演示数据"
+    },
+    "avg_completion_rate": {
+      "value": 0.326,
+      "unit": "ratio",
+      "benchmark": 0.378,
+      "top_quartile": 0.445,
+      "source": "内容明细演示数据"
+    },
+    "engagement_rate": {
+      "value": 0.047,
+      "unit": "ratio",
+      "benchmark": 0.052,
+      "top_quartile": 0.068,
+      "source": "内容明细演示数据"
+    },
+    "profile_visits": {
+      "value": 30720,
+      "unit": "count",
+      "source": "账号经营演示数据"
+    },
+    "homepage_follow_rate": {
+      "value": 0.0533,
+      "unit": "ratio",
+      "benchmark": 0.060,
+      "top_quartile": 0.082,
+      "source": "账号经营演示数据"
+    },
+    "qualified_leads": {
+      "value": 246,
+      "target": 320,
+      "unit": "count",
+      "source": "咨询登记演示数据"
+    },
+    "lead_conversion_rate": {
+      "value": 0.14,
+      "unit": "ratio",
+      "benchmark": 0.20,
+      "top_quartile": 0.27,
+      "source": "咨询登记演示数据"
+    },
+    "active_fans_share": {
+      "value": 0.68,
+      "unit": "ratio",
+      "benchmark": 0.72,
+      "top_quartile": 0.82,
+      "source": "账号经营演示数据"
+    },
+    "search_traffic_share": {
+      "value": 0.19,
+      "unit": "ratio",
+      "benchmark": 0.14,
+      "top_quartile": 0.23,
+      "source": "流量结构演示数据"
+    },
+    "returning_viewer_share": {
+      "value": 0.34,
+      "unit": "ratio",
+      "benchmark": 0.30,
+      "top_quartile": 0.42,
+      "source": "流量结构演示数据"
+    },
+    "recommendation_share": {
+      "value": 0.62,
+      "unit": "ratio",
+      "benchmark": 0.58,
+      "top_quartile": 0.72,
+      "source": "流量结构演示数据"
+    }
+  },
+  "positioning": {
+    "core_topic_share": {
+      "value": 0.52,
+      "unit": "ratio",
+      "benchmark": 0.60,
+      "top_quartile": 0.75,
+      "source": "内容标签演示数据"
+    },
+    "bio_clarity_score": {
+      "value": 0.88,
+      "unit": "ratio",
+      "benchmark": 0.90,
+      "top_quartile": 1.0,
+      "source": "主页信息人工评估"
+    },
+    "offer_path_score": {
+      "value": 0.50,
+      "unit": "ratio",
+      "benchmark": 0.68,
+      "top_quartile": 0.88,
+      "source": "主页与内容行动入口人工评估"
+    },
+    "core_topics": ["数据分析方法", "职场效率", "案例拆解"],
+    "summary": "内容聚焦数据分析，但主页、置顶与高意向内容之间缺少同一个行动理由。"
+  },
+  "traffic": {
+    "sources": [
+      {"label": "推荐流量", "share": 0.62, "tone": "primary"},
+      {"label": "搜索流量", "share": 0.19, "tone": "signal"},
+      {"label": "关注页", "share": 0.08, "tone": "muted"},
+      {"label": "主页访问", "share": 0.06, "tone": "muted"},
+      {"label": "其他", "share": 0.05, "tone": "muted"}
+    ],
+    "note": "搜索占比高于参考值，说明方法型标题已经形成一部分主动需求。"
+  },
+  "audience": {
+    "core_interest_share": {
+      "value": 0.66,
+      "unit": "ratio",
+      "benchmark": 0.68,
+      "top_quartile": 0.80,
+      "source": "受众兴趣演示数据"
+    },
+    "intent_fit_score": {
+      "value": 0.70,
+      "unit": "ratio",
+      "benchmark": 0.75,
+      "top_quartile": 0.88,
+      "source": "高意向行为与课程定位匹配评估"
+    },
+    "age_core_share": {
+      "value": 0.48,
+      "unit": "ratio",
+      "benchmark": 0.44,
+      "top_quartile": 0.54,
+      "source": "受众年龄演示数据"
+    },
+    "ages": [
+      {"label": "18–24", "share": 0.27},
+      {"label": "25–34", "share": 0.48},
+      {"label": "35–44", "share": 0.18},
+      {"label": "其他", "share": 0.07}
+    ],
+    "interests": [
+      {"label": "数据分析", "share": 0.42, "aligned": true},
+      {"label": "职场成长", "share": 0.24, "aligned": true},
+      {"label": "副业变现", "share": 0.20, "aligned": false},
+      {"label": "生活方式", "share": 0.14, "aligned": false}
+    ],
+    "intents": [
+      {"label": "在职转岗", "share": 0.39},
+      {"label": "提升效率", "share": 0.33},
+      {"label": "副业探索", "share": 0.19},
+      {"label": "其他", "share": 0.09}
+    ]
+  },
+  "trend": [
+    {"week": "W1", "views": 178000, "followers": 251, "leads": 31},
+    {"week": "W2", "views": 204000, "followers": 279, "leads": 38},
+    {"week": "W3", "views": 221000, "followers": 304, "leads": 42},
+    {"week": "W4", "views": 229000, "followers": 286, "leads": 44},
+    {"week": "W5", "views": 216000, "followers": 244, "leads": 39},
+    {"week": "W6", "views": 232000, "followers": 274, "leads": 52}
+  ],
+  "daily_trend": [
+    {"date": "2026-11-17", "views": 42533, "followers": 65, "leads": 11},
+    {"date": "2026-11-18", "views": 50329, "followers": 75, "leads": 12},
+    {"date": "2026-11-19", "views": 50809, "followers": 74, "leads": 10},
+    {"date": "2026-11-20", "views": 46555, "followers": 63, "leads": 7},
+    {"date": "2026-11-21", "views": 42608, "followers": 47, "leads": 5},
+    {"date": "2026-11-22", "views": 37766, "followers": 35, "leads": 5},
+    {"date": "2026-11-23", "views": 30714, "followers": 32, "leads": 7},
+    {"date": "2026-11-24", "views": 27206, "followers": 39, "leads": 9},
+    {"date": "2026-11-25", "views": 32033, "followers": 51, "leads": 9},
+    {"date": "2026-11-26", "views": 39999, "followers": 59, "leads": 8},
+    {"date": "2026-11-27", "views": 43488, "followers": 59, "leads": 6},
+    {"date": "2026-11-28", "views": 43165, "followers": 49, "leads": 4},
+    {"date": "2026-11-29", "views": 42996, "followers": 35, "leads": 4},
+    {"date": "2026-11-30", "views": 41181, "followers": 26, "leads": 6},
+    {"date": "2026-12-01", "views": 35394, "followers": 27, "leads": 9},
+    {"date": "2026-12-02", "views": 31176, "followers": 38, "leads": 11},
+    {"date": "2026-12-03", "views": 35074, "followers": 55, "leads": 11},
+    {"date": "2026-12-04", "views": 43899, "followers": 68, "leads": 10},
+    {"date": "2026-12-05", "views": 50015, "followers": 72, "leads": 8},
+    {"date": "2026-12-06", "views": 52675, "followers": 66, "leads": 7},
+    {"date": "2026-12-07", "views": 54918, "followers": 55, "leads": 8},
+    {"date": "2026-12-08", "views": 54290, "followers": 47, "leads": 10},
+    {"date": "2026-12-09", "views": 47168, "followers": 47, "leads": 12},
+    {"date": "2026-12-10", "views": 38433, "followers": 56, "leads": 12},
+    {"date": "2026-12-11", "views": 36275, "followers": 70, "leads": 10},
+    {"date": "2026-12-12", "views": 40176, "followers": 81, "leads": 7},
+    {"date": "2026-12-13", "views": 43667, "followers": 81, "leads": 5},
+    {"date": "2026-12-14", "views": 45679, "followers": 71, "leads": 5},
+    {"date": "2026-12-15", "views": 49004, "followers": 55, "leads": 7},
+    {"date": "2026-12-16", "views": 50775, "followers": 40, "leads": 11}
+  ],
+  "content_highlights": [
+    {
+      "id": "C01",
+      "title": "我用一张表，找出团队最赚钱的客户",
+      "topic": "数据分析方法",
+      "published_at": "2026-11-19",
+      "format": "案例拆解",
+      "views": 214000,
+      "completion_rate": 0.416,
+      "engagement_rate": 0.061,
+      "new_followers": 312,
+      "qualified_leads": 62,
+      "signal": "高效转化"
+    },
+    {
+      "id": "C02",
+      "title": "转行数据分析，先别急着学 Python",
+      "topic": "职场转型",
+      "published_at": "2026-11-25",
+      "format": "观点口播",
+      "views": 233000,
+      "completion_rate": 0.288,
+      "engagement_rate": 0.044,
+      "new_followers": 209,
+      "qualified_leads": 19,
+      "signal": "高意向，承接弱"
+    },
+    {
+      "id": "C03",
+      "title": "为什么你的周报没人看",
+      "topic": "职场表达",
+      "published_at": "2026-12-01",
+      "format": "方法拆解",
+      "views": 168000,
+      "completion_rate": 0.348,
+      "engagement_rate": 0.050,
+      "new_followers": 236,
+      "qualified_leads": 34,
+      "signal": "稳定表现"
+    },
+    {
+      "id": "C04",
+      "title": "三分钟做一张老板要的看板",
+      "topic": "数据可视化",
+      "published_at": "2026-12-05",
+      "format": "实操演示",
+      "views": 183000,
+      "completion_rate": 0.351,
+      "engagement_rate": 0.056,
+      "new_followers": 189,
+      "qualified_leads": 38,
+      "signal": "高收藏"
+    },
+    {
+      "id": "C05",
+      "title": "领导最怕你已经会的 3 个函数",
+      "topic": "Excel 技巧",
+      "published_at": "2026-12-09",
+      "format": "清单口播",
+      "views": 276000,
+      "completion_rate": 0.301,
+      "engagement_rate": 0.039,
+      "new_followers": 151,
+      "qualified_leads": 12,
+      "signal": "流量高，关注弱"
+    },
+    {
+      "id": "C06",
+      "title": "普通人做副业的一天",
+      "topic": "个人日常",
+      "published_at": "2026-12-12",
+      "format": "Vlog",
+      "views": 89000,
+      "completion_rate": 0.257,
+      "engagement_rate": 0.031,
+      "new_followers": 44,
+      "qualified_leads": 2,
+      "signal": "偏离定位"
+    }
+  ],
+  "actions": {
+    "offer_keyword": "诊断",
+    "success_metric": "有效咨询",
+    "target_leads": 320
+  }
+}

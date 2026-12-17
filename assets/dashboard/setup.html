@@ -1,0 +1,762 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#000000">
+  <meta name="setup-token" content="__SETUP_TOKEN__">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self'; img-src data:; connect-src 'self'">
+  <title>连接 DeepSeek · AI 自动化账号诊断</title>
+  <style>
+    @font-face {
+      font-family: "Barlow Condensed";
+      font-style: normal;
+      font-weight: 600;
+      font-display: swap;
+      src: url("/fonts/barlow-condensed-600-latin.woff2") format("woff2");
+    }
+
+    :root {
+      --bg: #000000;
+      --surface: #080808;
+      --raised: #0d0d0d;
+      --line: rgba(255, 255, 255, 0.11);
+      --line-strong: rgba(255, 255, 255, 0.22);
+      --text: #f5f5f5;
+      --soft: #d4d4d4;
+      --muted: #a3a3a3;
+      --faint: #858585;
+      --lime: #ccff4d;
+      --mint: #77e6d4;
+      --coral: #ff7867;
+      --ink: #050505;
+      --ui: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+      --number: "Barlow Condensed", "Microsoft YaHei UI", sans-serif;
+      --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    * { box-sizing: border-box; }
+
+    html,
+    body {
+      min-width: 320px;
+      min-height: 100%;
+      margin: 0;
+      background: var(--bg);
+    }
+
+    body {
+      color: var(--text);
+      font-family: var(--ui);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    ::selection {
+      color: var(--ink);
+      background: var(--lime);
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    .setup-shell {
+      position: relative;
+      min-height: 100vh;
+      overflow: hidden;
+      padding: clamp(24px, 4vw, 58px);
+      background: var(--bg);
+    }
+
+    .setup-shell::before {
+      position: absolute;
+      inset: 22px;
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      pointer-events: none;
+      content: "";
+    }
+
+    .setup-shell::after {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 2px;
+      background: var(--lime);
+      opacity: 0.72;
+      pointer-events: none;
+      content: "";
+    }
+
+    .topbar {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-mark {
+      display: grid;
+      width: 40px;
+      height: 40px;
+      place-items: center;
+      border: 1px solid rgba(204, 255, 77, 0.55);
+      border-radius: 50%;
+      color: var(--lime);
+    }
+
+    .brand-mark svg {
+      width: 23px;
+      height: 23px;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 1.8;
+    }
+
+    .brand strong,
+    .brand small {
+      display: block;
+    }
+
+    .brand strong {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+
+    .brand small {
+      margin-top: 2px;
+      color: var(--faint);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+    }
+
+    .step-label {
+      color: var(--faint);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+    }
+
+    .setup-grid {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(380px, 0.82fr);
+      align-items: center;
+      gap: clamp(44px, 8vw, 132px);
+      width: min(1380px, 100%);
+      min-height: calc(100vh - 170px);
+      margin: 0 auto;
+      padding: clamp(32px, 4.5vh, 64px) 0;
+    }
+
+    .hero-copy {
+      max-width: 760px;
+    }
+
+    .hero-copy h1 {
+      max-width: 10ch;
+      margin: 0;
+      font-size: clamp(58px, 7.4vw, 116px);
+      font-weight: 800;
+      line-height: 0.94;
+      letter-spacing: -0.038em;
+      text-wrap: balance;
+    }
+
+    .hero-copy h1 span {
+      color: var(--lime);
+    }
+
+    .hero-copy > p {
+      max-width: 43ch;
+      margin: 28px 0 0;
+      color: var(--muted);
+      font-size: clamp(15px, 1.25vw, 19px);
+      line-height: 1.7;
+    }
+
+    .model-spec {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+      margin-top: 36px;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+    }
+
+    .model-spec strong {
+      font-family: var(--number);
+      font-size: 30px;
+      font-weight: 600;
+      line-height: 1;
+    }
+
+    .model-spec span {
+      color: var(--faint);
+      font-size: 12px;
+    }
+
+    .setup-stage {
+      position: relative;
+      min-height: 440px;
+      display: grid;
+      align-items: center;
+    }
+
+    .setup-panel {
+      width: 100%;
+      padding: 30px 0;
+      border-top: 1px solid var(--line-strong);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .setup-panel[hidden] {
+      display: none;
+    }
+
+    .panel-intro h2 {
+      margin: 0;
+      font-size: 24px;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+
+    .panel-intro p {
+      max-width: 46ch;
+      margin: 9px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+
+    .key-form {
+      margin-top: 26px;
+    }
+
+    .field-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 9px;
+      color: var(--soft);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .field-label span {
+      color: var(--faint);
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    .key-field {
+      display: flex;
+      align-items: center;
+      min-height: 58px;
+      border: 1px solid var(--line-strong);
+      border-radius: 12px;
+      background: var(--surface);
+      transition: border-color 220ms var(--ease), background-color 220ms var(--ease);
+    }
+
+    .key-field:focus-within {
+      border-color: var(--lime);
+      background: var(--raised);
+      outline: 3px solid rgba(204, 255, 77, 0.18);
+      outline-offset: 2px;
+    }
+
+    .key-field.is-invalid {
+      border-color: rgba(255, 120, 103, 0.76);
+    }
+
+    .key-field input {
+      min-width: 0;
+      height: 56px;
+      flex: 1;
+      padding: 0 18px;
+      border: 0;
+      outline: 0;
+      color: var(--text);
+      background: transparent;
+      font-size: 15px;
+      letter-spacing: 0.02em;
+    }
+
+    .key-field input::placeholder {
+      color: var(--faint);
+    }
+
+    .visibility-toggle {
+      min-width: 58px;
+      height: 38px;
+      margin-right: 9px;
+      padding: 0 11px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      color: var(--muted);
+      background: transparent;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: color 180ms ease, border-color 180ms ease, background-color 180ms ease;
+    }
+
+    .visibility-toggle:hover {
+      border-color: var(--line);
+      color: var(--text);
+      background: #151515;
+    }
+
+    .visibility-toggle:focus-visible,
+    .primary-action:focus-visible,
+    .quiet-action:focus-visible {
+      outline: 3px solid var(--text);
+      outline-offset: 3px;
+    }
+
+    .field-error {
+      margin: 10px 0 0;
+      color: #ff9b8c;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .form-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 22px;
+    }
+
+    .primary-action,
+    .quiet-action {
+      min-height: 46px;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 180ms ease;
+    }
+
+    .primary-action {
+      min-width: 150px;
+      border: 1px solid var(--lime);
+      color: var(--ink);
+      background: var(--lime);
+    }
+
+    .primary-action:hover:not(:disabled) {
+      background: #e0ff78;
+      transform: translateY(-1px);
+    }
+
+    .quiet-action {
+      border: 1px solid var(--line);
+      color: var(--muted);
+      background: transparent;
+    }
+
+    .quiet-action:hover:not(:disabled) {
+      border-color: var(--line-strong);
+      color: var(--text);
+    }
+
+    .primary-action:disabled,
+    .quiet-action:disabled {
+      cursor: wait;
+      opacity: 0.58;
+      transform: none;
+    }
+
+    .privacy-note {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin: 20px 0 0;
+      color: var(--faint);
+      font-size: 11px;
+      line-height: 1.6;
+    }
+
+    .privacy-note svg {
+      width: 15px;
+      height: 15px;
+      flex: 0 0 auto;
+      margin-top: 1px;
+      fill: none;
+      stroke: var(--mint);
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 1.8;
+    }
+
+    .result-panel {
+      text-align: left;
+    }
+
+    .result-icon {
+      display: grid;
+      width: 58px;
+      height: 58px;
+      place-items: center;
+      border: 1px solid rgba(204, 255, 77, 0.55);
+      border-radius: 50%;
+      color: var(--lime);
+      background: rgba(204, 255, 77, 0.06);
+    }
+
+    .result-icon.is-skipped {
+      border-color: var(--line-strong);
+      color: var(--muted);
+      background: var(--surface);
+    }
+
+    .result-icon svg {
+      width: 27px;
+      height: 27px;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 1.9;
+    }
+
+    .result-panel h2 {
+      margin: 24px 0 0;
+      font-size: clamp(34px, 4vw, 52px);
+      line-height: 1.04;
+      letter-spacing: -0.035em;
+    }
+
+    .result-panel p {
+      max-width: 43ch;
+      margin: 16px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    .result-meta {
+      display: inline-flex;
+      margin-top: 24px;
+      padding: 7px 11px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--mint);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .working-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      margin-right: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-top-color: var(--lime);
+      border-radius: 50%;
+      vertical-align: -1px;
+      animation: spin 720ms linear infinite;
+    }
+
+    .working-dot[hidden] {
+      display: none;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @media (max-width: 940px) {
+      .setup-grid {
+        grid-template-columns: 1fr;
+        align-content: center;
+        gap: 34px;
+        min-height: auto;
+        padding: 64px 0 42px;
+      }
+
+      .hero-copy h1 {
+        max-width: 12ch;
+        font-size: clamp(50px, 12vw, 86px);
+      }
+
+      .hero-copy > p {
+        max-width: 55ch;
+      }
+
+      .setup-stage {
+        min-height: 350px;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .setup-shell {
+        padding: 18px;
+        overflow: visible;
+      }
+
+      .setup-shell::before {
+        inset: 10px;
+        border-radius: 16px;
+      }
+
+      .step-label {
+        display: none;
+      }
+
+      .setup-grid {
+        gap: 26px;
+        padding: 52px 10px 28px;
+      }
+
+      .hero-copy h1 {
+        font-size: 48px;
+      }
+
+      .hero-copy > p {
+        margin-top: 20px;
+        font-size: 14px;
+      }
+
+      .model-spec {
+        margin-top: 24px;
+      }
+
+      .setup-panel {
+        padding: 24px 0;
+      }
+
+      .form-actions {
+        flex-direction: column;
+      }
+
+      .primary-action,
+      .quiet-action {
+        width: 100%;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="setup-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M7.5 12c1.5-4.2 3.8-4.2 5.2 0s3.6 4.2 5.1 0"></path><circle cx="12" cy="12" r="1.2"></circle></svg>
+        </span>
+        <span>
+          <strong>AI 自动化账号诊断</strong>
+          <small>ACCOUNT SIGNAL DESK</small>
+        </span>
+      </div>
+      <span class="step-label">FIRST-RUN SETUP · 本地配置</span>
+    </header>
+
+    <section class="setup-grid">
+      <div class="hero-copy">
+        <h1>先连接<br><span>DeepSeek</span></h1>
+        <p>第一次使用只需填写 API Key。系统会先用演示数据验证连接，成功后以后启动不再询问。</p>
+        <div class="model-spec">
+          <strong>deepseek-chat</strong>
+          <span>固定模型 · OpenAI 兼容接口 · 仅本机保存</span>
+        </div>
+      </div>
+
+      <div class="setup-stage">
+        <section class="setup-panel" id="formPanel" aria-labelledby="form-heading">
+          <div class="panel-intro">
+            <h2 id="form-heading">输入 DeepSeek API Key</h2>
+            <p>Key 只用于连接 DeepSeek 和生成证据约束文案。测试通过后才保存。</p>
+          </div>
+          <form class="key-form" id="keyForm" autocomplete="off" novalidate>
+            <label class="field-label" for="apiKey">DeepSeek API Key <span>输入内容默认隐藏</span></label>
+            <div class="key-field" id="keyField">
+              <input id="apiKey" name="apiKey" type="password" placeholder="输入 DeepSeek API Key" autocomplete="new-password" autocapitalize="off" spellcheck="false" aria-describedby="keyError">
+              <button class="visibility-toggle" id="visibilityToggle" type="button" aria-label="显示 API Key" aria-pressed="false">显示</button>
+            </div>
+            <p class="field-error" id="keyError" role="alert" hidden></p>
+            <div class="form-actions">
+              <button class="primary-action" id="submitButton" type="submit"><span class="working-dot" id="workingDot" hidden aria-hidden="true"></span><span id="submitLabel">测试并保存</span></button>
+              <button class="quiet-action" id="skipButton" type="button">稍后再说</button>
+            </div>
+          </form>
+          <p class="privacy-note">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>
+            <span>Windows 下使用当前用户 DPAPI 加密保存。Key 不写入 Skill、报告或浏览器本地存储，也不会进入任何诊断证据包。</span>
+          </p>
+        </section>
+
+        <section class="setup-panel result-panel" id="successPanel" hidden aria-live="polite">
+          <span class="result-icon" id="resultIcon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="m5 12.5 4.2 4.2L19 7"></path></svg>
+          </span>
+          <h2 id="resultTitle">DeepSeek 已连接</h2>
+          <p id="resultCopy">Key 已通过测试并加密保存在当前 Windows 用户下。以后启动这个 Skill 不会再询问，现在可以关闭此页面。</p>
+          <span class="result-meta" id="resultMeta">DeepSeek · deepseek-chat</span>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const token = document.querySelector('meta[name="setup-token"]').content;
+      const form = document.querySelector("#keyForm");
+      const input = document.querySelector("#apiKey");
+      const field = document.querySelector("#keyField");
+      const error = document.querySelector("#keyError");
+      const submit = document.querySelector("#submitButton");
+      const submitLabel = document.querySelector("#submitLabel");
+      const workingDot = document.querySelector("#workingDot");
+      const skip = document.querySelector("#skipButton");
+      const visibility = document.querySelector("#visibilityToggle");
+      const formPanel = document.querySelector("#formPanel");
+      const successPanel = document.querySelector("#successPanel");
+      const resultIcon = document.querySelector("#resultIcon");
+      const resultTitle = document.querySelector("#resultTitle");
+      const resultCopy = document.querySelector("#resultCopy");
+      const resultMeta = document.querySelector("#resultMeta");
+      let busy = false;
+
+      function showError(message) {
+        error.textContent = message || "";
+        error.hidden = !message;
+        field.classList.toggle("is-invalid", Boolean(message));
+      }
+
+      function setBusy(nextBusy) {
+        busy = nextBusy;
+        input.readOnly = nextBusy;
+        submit.disabled = nextBusy;
+        skip.disabled = nextBusy;
+        visibility.disabled = nextBusy;
+        workingDot.hidden = !nextBusy;
+        submitLabel.textContent = nextBusy ? "正在测试 DeepSeek…" : "测试并保存";
+        form.setAttribute("aria-busy", nextBusy ? "true" : "false");
+      }
+
+      function showResult(kind) {
+        formPanel.hidden = true;
+        successPanel.hidden = false;
+        if (kind === "skip") {
+          resultIcon.classList.add("is-skipped");
+          resultIcon.innerHTML = '<svg viewBox="0 0 24 24"><path d="M7 12h10"></path></svg>';
+          resultTitle.textContent = "稍后再连接";
+          resultCopy.textContent = "已跳过配置。扫码、评分和报告仍可正常使用；再次运行配置时会继续询问。";
+          resultMeta.textContent = "当前使用规则文案";
+        } else {
+          resultTitle.textContent = "DeepSeek 已连接";
+          resultCopy.textContent = "Key 已通过测试并加密保存在当前 Windows 用户下。以后启动这个 Skill 不会再询问，现在可以关闭此页面。";
+          resultMeta.textContent = "DeepSeek · deepseek-chat";
+        }
+        if (successPanel.animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          successPanel.animate(
+            [{ opacity: 0, transform: "translateY(16px)" }, { opacity: 1, transform: "translateY(0)" }],
+            { duration: 560, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }
+          );
+        }
+      }
+
+      visibility.addEventListener("click", () => {
+        const reveal = input.type === "password";
+        input.type = reveal ? "text" : "password";
+        visibility.textContent = reveal ? "隐藏" : "显示";
+        visibility.setAttribute("aria-pressed", reveal ? "true" : "false");
+        visibility.setAttribute("aria-label", reveal ? "隐藏 API Key" : "显示 API Key");
+        input.focus();
+      });
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (busy) return;
+        const apiKey = input.value.trim();
+        if (!apiKey) {
+          showError("请输入 DeepSeek API Key，或点“稍后再说”跳过。");
+          input.focus();
+          return;
+        }
+        showError("");
+        setBusy(true);
+        try {
+          const response = await fetch("/api/test-and-save", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-Setup-Token": token
+            },
+            body: JSON.stringify({ api_key: apiKey })
+          });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok || !payload.ok) {
+            throw new Error(payload.message || "验证失败，请检查 Key 后重试。");
+          }
+          input.value = "";
+          showResult("success");
+        } catch (caught) {
+          setBusy(false);
+          showError(caught.message || "连接测试失败，请检查 Key 或网络后重试。");
+          input.focus();
+          input.select();
+        }
+      });
+
+      skip.addEventListener("click", async () => {
+        if (busy) return;
+        setBusy(true);
+        try {
+          const response = await fetch("/api/skip", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-Setup-Token": token
+            },
+            body: "{}"
+          });
+          if (!response.ok) throw new Error("无法连接本地配置页面。");
+          input.value = "";
+          showResult("skip");
+        } catch (caught) {
+          setBusy(false);
+          showError(caught.message || "本地配置连接中断，请关闭页面后重新运行。");
+        }
+      });
+
+      input.addEventListener("input", () => {
+        if (!error.hidden) showError("");
+      });
+
+      input.focus({ preventScroll: true });
+    })();
+  </script>
+</body>
+</html>

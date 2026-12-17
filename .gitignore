@@ -1,0 +1,12 @@
+.state/
+out/
+.impeccable/
+__pycache__/
+*.pyc
+.env
+.env.*
+config.json
+*.xlsx
+downloads/
+.DS_Store
+Thumbs.db
