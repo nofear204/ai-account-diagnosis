@@ -478,7 +478,8 @@
       value: Math.max(0.008, Math.min(1, level)),
       itemStyle: { color: colors[index], opacity: 1 }
     }));
-    const levelFor = (row) => Math.max(0.018, Math.min(1, row.views / maxValue));
+    // Keep low-play days visibly above the canvas floor while preserving their linear order.
+    const levelFor = (row) => Math.min(1, 0.22 + 0.78 * (row.views / maxValue));
     const chart = window.echarts.init(stage, null, { renderer: "canvas" });
     chart.setOption({
       backgroundColor: "transparent",
