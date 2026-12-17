@@ -466,7 +466,12 @@
     stage.setAttribute("aria-label", "30天逐日播放量液态海浪图");
     root.appendChild(stage);
 
-    const maxValue = Math.max(...rows.map((row) => row.views), 1);
+    const values = rows.map((row) => Math.max(0, row.views));
+    const minValue = Math.min(...values);
+    const maxValue = Math.max(...values, 1);
+    const logMin = Math.log1p(minValue);
+    const logMax = Math.log1p(maxValue);
+    const logRange = logMax - logMin;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const motionAudit = document.body.classList.contains("motion-audit");
     const colors = [
@@ -478,8 +483,13 @@
       value: Math.max(0.008, Math.min(1, level)),
       itemStyle: { color: colors[index], opacity: 1 }
     }));
-    // Keep low-play days visibly above the canvas floor while preserving their linear order.
-    const levelFor = (row) => Math.min(1, 0.22 + 0.78 * (row.views / maxValue));
+    // Spread a wide 30-day range on a log scale so low-play days remain comparable.
+    const levelFor = (row) => {
+      if (logRange <= 0.000001) return 0.58;
+      const normalized = (Math.log1p(Math.max(0, row.views)) - logMin) / logRange;
+      const relative = Math.sqrt(Math.max(0, normalized));
+      return Math.max(0.16, Math.min(1, 0.16 + 0.84 * relative));
+    };
     const chart = window.echarts.init(stage, null, { renderer: "canvas" });
     chart.setOption({
       backgroundColor: "transparent",
@@ -506,7 +516,7 @@
     });
 
     setText("trendTitle", "30天液态海浪");
-    setText("trendSubtitle", "每日播放驱动水位 · 双层波浪实时起伏");
+    setText("trendSubtitle", "按30天相对水位放大差异 · 双层波浪实时起伏");
     setText("trendCalloutLabel", "最近一天播放");
     setText("trendLastViews", formatInteger(rows.at(-1).views));
 
