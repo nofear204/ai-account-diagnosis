@@ -65,7 +65,7 @@ The required first-view result is: data mode, total score, one headline, three e
 
 ## Distribution
 
-Distribute only the Skill source and installed assets, never `~/.ai-account-diagnosis/config.json` or API keys. Each recipient runs the Skill once, enters their own DeepSeek API key in the automatically opened local page, and reuses that saved configuration afterward. Without setup, the Skill remains fully usable with deterministic wording, scoring, source tracking, and the visual report.
+Distribute only the Skill source and installed assets, never `~/.ai-account-diagnosis/config.json` or API keys. Each recipient runs the Skill once, enters their own DeepSeek API key in the automatically opened local page, and reuses that saved configuration afterward. Without setup, the Skill remains fully usable with deterministic wording, scoring, source tracking, and the visual report. For recipients who do not use Codex, `launcher/build_windows.ps1` builds a self-contained Windows package with `观势台.exe`, an embedded Python runtime, and the app files; the folder or zip contains no user configuration, browser profile, raw snapshots, or generated reports.
 
 ## Files
 

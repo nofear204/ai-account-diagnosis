@@ -133,6 +133,10 @@ def main() -> int:
     options.set_user_data_path(str(profile))
     options.set_download_path(str(downloads))
     options.mute(True)
+    options.set_argument("--no-first-run")
+    options.set_argument("--no-default-browser-check")
+    options.set_argument("--disable-features", "msEdgeFirstRunExperience,msEdgeFRE,PrivacySandboxSettings4")
+    options.set_argument("--disable-sync")
 
     print("A dedicated browser profile will open. Only the owner should sign in.")
     print("Complete QR or device verification yourself; this tool never reads credentials or cookies.")

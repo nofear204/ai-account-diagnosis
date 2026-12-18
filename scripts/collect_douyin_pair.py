@@ -167,6 +167,10 @@ def collect_pair(
     options.set_user_data_path(str(profile))
     options.set_download_path(str(downloads))
     options.mute(True)
+    options.set_argument("--no-first-run")
+    options.set_argument("--no-default-browser-check")
+    options.set_argument("--disable-features", "msEdgeFirstRunExperience,msEdgeFRE,PrivacySandboxSettings4")
+    options.set_argument("--disable-sync")
 
     update_status(status_file, "waiting", 0, "等待账号扫码登录", "在 Edge 中扫码并在手机上确认，登录完成后会自动开始扫描。", 0)
     print("[auto] Edge opened. Scan the QR code and confirm on the phone; no further confirmation is required.", flush=True)

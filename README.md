@@ -43,6 +43,27 @@ python -m pip install -r requirements.txt
 使用 $ai-account-diagnosis 诊断一个抖音账号
 ```
 
+## Windows 桌面版（无需 Codex 或 Python）
+
+仓库内的 `launcher/` 提供独立的 Windows 桌面启动器。它会在发布时把 Skill、Python 3.12 嵌入式运行时、DrissionPage 和 openpyxl 一起装进一个压缩包；接收者解压后只需双击 `观势台.exe`，不用安装 Codex、Python，也不用打开终端。
+
+构建命令：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File launcher\build_windows.ps1 `
+  -PythonExe "C:\Path\To\python.exe"
+```
+
+构建机需要 Python 3.11 或更高版本、Windows PowerShell 5.1+ 与 .NET Framework 4 编译器；接收者只需要 Windows 10/11 和 Microsoft Edge。脚本会生成：
+
+```text
+dist\观势台-Windows\观势台.exe
+dist\观势台-Windows.zip
+dist\观势台-Windows.sha256.txt
+```
+
+桌面启动器会显示四个阶段、实时进度、停止按钮、最近报告、诊断记录和运行日志，并自动打开 DeepSeek 配置页、扫码页和最终报告。发布包不包含任何用户的 API Key、浏览器配置、原始快照或诊断结果。当前 exe 未做商业代码签名，公开分发时 Windows SmartScreen 可能提示未知发布者；正式对外发布需要配置代码签名证书。
+
 ## 第一次配置 DeepSeek
 
 第一次运行真实账号流程时，会自动打开仅限本机的配置页面。页面只要求填写自己的 DeepSeek API Key，并固定使用：
@@ -95,6 +116,7 @@ python -m unittest discover -s tests -v
 - Apache ECharts 5.6.0：Apache-2.0，许可文件位于 `assets/dashboard/vendor/LICENSE.echarts.txt`。
 - echarts-liquidfill 3.1.0：BSD-3-Clause，许可文件位于 `assets/dashboard/vendor/LICENSE.echarts-liquidfill.txt`。
 - Barlow Condensed：SIL Open Font License 1.1，许可文件位于 `assets/dashboard/fonts/OFL.txt`。
-- DrissionPage 不随本项目打包，而是由 `requirements.txt` 安装。DrissionPage 当前许可允许个人、学习及合法非盈利使用，未经版权持有人授权不得用于商业用途。使用前请自行阅读其许可和平台条款。
+- 源码仓库通过 `requirements.txt` 安装 DrissionPage；生成的 Windows 桌面包会把 DrissionPage 及其依赖装入 `runtime`，供接收者离线启动。DrissionPage 当前许可允许个人、学习及合法非盈利使用，未经版权持有人授权不得用于商业用途。使用前请自行阅读其许可和平台条款。
+- Windows 桌面包中的 Python 运行时来自 Python Software Foundation 的官方嵌入式发行版，许可文本随 `runtime/LICENSE.txt` 保留；其余依赖的许可文本保留在 `runtime/Lib/site-packages` 各包目录中。
 
 本项目是独立的个人测试工具，不代表抖音、DeepSeek 或任何平台的官方产品，也未获得这些平台的官方认可。
