@@ -1,5 +1,5 @@
 interface:
-  display_name: "AI 自动化账号诊断"
+  display_name: "观势台"
   short_description: "通过本人授权或官方导出数据生成课堂级账号诊断与行动驾驶舱"
   brand_color: "#C8FF4A"
   default_prompt: "Use $ai-account-diagnosis to diagnose one account from its supplied or owner-authorized dashboard data."

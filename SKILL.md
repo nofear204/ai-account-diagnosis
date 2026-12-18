@@ -3,7 +3,9 @@ name: ai-account-diagnosis
 description: Diagnose one social-media account from a labelled demonstration dataset, public metrics supplied by the user, official report exports, or data visible after the owner personally signs in to an official creator dashboard. Use for classroom-ready account diagnosis and action planning; do not use for bulk scraping or bypassing platform access controls.
 ---
 
-# AI 自动化账号诊断
+# 观势台
+
+The user-facing product name is **观势台**; the technical Skill id remains `ai-account-diagnosis` so existing installations and `$ai-account-diagnosis` calls keep working.
 
 Turn one account’s permitted data into a concise diagnosis and a projected dashboard. The numbers, evidence, scores, and action plan must stay traceable to their inputs.
 

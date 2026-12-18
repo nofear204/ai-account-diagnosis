@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#000000">
-  <title>AI 自动化账号诊断</title>
+  <title>观势台</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
   <script defer src="vendor/echarts.min.js"></script>
@@ -25,7 +25,7 @@
       </div>
     </div>
     <div class="scan-overlay__copy">
-      <p class="scan-overlay__brand">AI 自动化账号诊断</p>
+      <p class="scan-overlay__brand">观势台</p>
       <h1 id="scanPhase">正在建立账号信号图谱</h1>
       <p id="scanDetail">读取公开口径、校准统计周期与数据来源</p>
       <div class="scan-steps" aria-hidden="true">
@@ -39,14 +39,12 @@
   </div>
 
   <header class="topbar">
-    <a class="brand" href="#verdict" aria-label="回到诊断总览">
-      <svg class="brand__mark" viewBox="0 0 44 44" aria-hidden="true">
-        <circle cx="22" cy="22" r="17"></circle>
-        <path d="M9 25c4.4-8.7 8.1-8.7 11.3 0 3.1 8.7 6.7 8.7 10.8 0 1.4-3 3-4.6 5.2-5"></path>
-        <circle cx="22" cy="22" r="2.5"></circle>
-      </svg>
+    <a class="brand" href="#verdict" aria-label="观势台 · 回到诊断总览">
+      <span class="brand__mark brand__mark--fox" aria-hidden="true">
+        <img src="fox-color-08-graphite.svg" alt="">
+      </span>
       <span class="brand__copy">
-        <strong>AI 自动化账号诊断</strong>
+        <strong>观势台</strong>
         <small>ACCOUNT SIGNAL DESK</small>
       </span>
     </a>
@@ -365,7 +363,9 @@
 
       <footer class="report-footer">
         <div class="footer-title">
-          <svg class="brand__mark" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="17"></circle><path d="M9 25c4.4-8.7 8.1-8.7 11.3 0 3.1 8.7 6.7 8.7 10.8 0 1.4-3 3-4.6 5.2-5"></path><circle cx="22" cy="22" r="2.5"></circle></svg>
+          <span class="brand__mark brand__mark--fox" aria-hidden="true">
+            <img src="fox-color-08-graphite.svg" alt="">
+          </span>
           <span><strong>数据口径与来源</strong><small>每一份报告都要能回到原始依据</small></span>
         </div>
         <div class="source-grid" id="sourceList"></div>

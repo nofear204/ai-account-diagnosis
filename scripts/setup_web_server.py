@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import secrets
 import threading
@@ -88,18 +89,23 @@ class SetupConfigServer:
         self.server: ThreadingHTTPServer | None = None
         self.thread: threading.Thread | None = None
         self.port = 0
-        self.html = (
+        dashboard_dir = (
             Path(__file__).resolve().parents[1]
             / "assets"
             / "dashboard"
-            / "setup.html"
-        ).read_text(encoding="utf-8").replace("__SETUP_TOKEN__", self.token).replace("__REDIRECT_URL__", self.redirect_url)
-        self.fonts_dir = (
-            Path(__file__).resolve().parents[1]
-            / "assets"
-            / "dashboard"
-            / "fonts"
         )
+        fox_logo = dashboard_dir / "fox-color-08-graphite.svg"
+        fox_logo_data = "data:image/svg+xml;base64," + base64.b64encode(
+            fox_logo.read_bytes()
+        ).decode("ascii")
+        self.html = (
+            (dashboard_dir / "setup.html")
+            .read_text(encoding="utf-8")
+            .replace("__SETUP_TOKEN__", self.token)
+            .replace("__REDIRECT_URL__", self.redirect_url)
+            .replace("__FOX_LOGO_DATA__", fox_logo_data)
+        )
+        self.fonts_dir = dashboard_dir / "fonts"
 
     @property
     def url(self) -> str:

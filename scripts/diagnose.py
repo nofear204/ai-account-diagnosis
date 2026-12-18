@@ -948,7 +948,7 @@ def build_report(
     report = {
         "schema_version": 1,
         "meta": {
-            "product_name": "AI 自动化账号诊断",
+            "product_name": "观势台",
             "report_id": account.get("report_id", "UNSPECIFIED"),
             "generated_at": captured_at,
             "platform": account.get("platform", "未指定平台"),

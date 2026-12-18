@@ -28,7 +28,13 @@ def main() -> int:
         raise ValueError("diagnosis JSON is missing the report structure")
 
     args.output.mkdir(parents=True, exist_ok=True)
-    for filename in ("index.html", "styles.css", "app.js", "favicon.svg"):
+    for filename in (
+        "index.html",
+        "styles.css",
+        "app.js",
+        "favicon.svg",
+        "fox-color-08-graphite.svg",
+    ):
         source = args.assets / filename
         if not source.exists():
             raise FileNotFoundError(f"dashboard asset is missing: {source}")

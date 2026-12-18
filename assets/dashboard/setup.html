@@ -6,9 +6,9 @@
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#000000">
   <meta name="setup-token" content="__SETUP_TOKEN__">
-    <meta name="redirect-url" content="__REDIRECT_URL__">
+  <meta name="redirect-url" content="__REDIRECT_URL__">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self'; img-src data:; connect-src 'self'">
-  <title>连接 DeepSeek · AI 自动化账号诊断</title>
+  <title>连接 DeepSeek · 观势台</title>
   <style>
     @font-face {
       font-family: "Barlow Condensed";
@@ -126,6 +126,20 @@
       stroke-linecap: round;
       stroke-linejoin: round;
       stroke-width: 1.8;
+    }
+
+    .brand-mark--fox {
+      overflow: hidden;
+      border: 0;
+      border-radius: 12px;
+      background: var(--lime);
+    }
+
+    .brand-mark--fox img {
+      display: block;
+      width: 36px;
+      height: 36px;
+      object-fit: contain;
     }
 
     .brand strong,
@@ -572,11 +586,11 @@
   <main class="setup-shell">
     <header class="topbar">
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M7.5 12c1.5-4.2 3.8-4.2 5.2 0s3.6 4.2 5.1 0"></path><circle cx="12" cy="12" r="1.2"></circle></svg>
+        <span class="brand-mark brand-mark--fox" aria-hidden="true">
+          <img src="__FOX_LOGO_DATA__" alt="">
         </span>
         <span>
-          <strong>AI 自动化账号诊断</strong>
+          <strong>观势台</strong>
           <small>ACCOUNT SIGNAL DESK</small>
         </span>
       </div>

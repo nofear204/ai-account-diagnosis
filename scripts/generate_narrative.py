@@ -16,7 +16,7 @@ from config_store import resolve_llm_config
 from validate_report import validate as validate_report_narrative
 
 
-SYSTEM_PROMPT = """你是“AI 自动化账号诊断”的中文诊断编辑。
+SYSTEM_PROMPT = """你是“观势台”的中文诊断编辑。
 你只能解释输入 JSON 里已经存在的分数、证据、问题和行动，不得改变分数，不得编造数字、行业均值、同行案例、因果关系或平台归因。
 凡是输入中没有的数字都不要写；缺失维度必须明确视为未提供，不能当成零或正常值。
 文案要像给非技术账号负责人看的直接建议，短、具体、可执行，不使用“赋能、抓手、闭环”等空话。

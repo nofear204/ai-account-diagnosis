@@ -365,6 +365,23 @@ a {
   stroke: none;
 }
 
+.brand__mark--fox {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--lime);
+  fill: initial;
+  stroke: none;
+}
+
+.brand__mark--fox img {
+  display: block;
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
+  object-fit: contain;
+}
+
 .brand__copy {
   display: grid;
   line-height: 1.1;
@@ -2839,6 +2856,10 @@ details[open] > summary .disclosure-action svg {
 .footer-title .brand__mark {
   width: 32px;
   height: 32px;
+}
+
+.footer-title .brand__mark--fox {
+  border-radius: 8px;
 }
 
 .footer-title span {

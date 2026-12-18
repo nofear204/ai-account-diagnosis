@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#000000">
-  <title>AI 自动化账号诊断 · 正在扫描</title>
+  <title>观势台 · 正在扫描</title>
   <style>
     @font-face {
       font-family: "Barlow Condensed";
@@ -160,11 +160,49 @@
     }
 
     .scan-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
       margin: 0 0 24px;
-      color: var(--lime);
+      color: var(--text);
+    }
+
+    .scan-brand__mark {
+      display: grid;
+      width: 44px;
+      height: 44px;
+      flex: 0 0 auto;
+      place-items: center;
+      overflow: hidden;
+      border-radius: 12px;
+      background: var(--lime);
+    }
+
+    .scan-brand__mark img {
+      display: block;
+      width: 40px;
+      height: 40px;
+      object-fit: contain;
+    }
+
+    .scan-brand__copy {
+      display: grid;
+      line-height: 1.05;
+    }
+
+    .scan-brand__copy strong {
       font-size: 22px;
       font-weight: 800;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.04em;
+    }
+
+    .scan-brand__copy small {
+      margin-top: 5px;
+      color: var(--faint);
+      font-family: var(--number);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.13em;
     }
 
     .scan-copy h1 {
@@ -503,7 +541,15 @@
       <div class="scan-core"><span id="scanPercent">00</span><small>%</small></div>
     </div>
     <section class="scan-copy">
-      <p class="scan-brand">AI 自动化账号诊断</p>
+      <div class="scan-brand" aria-label="观势台">
+        <span class="scan-brand__mark" aria-hidden="true">
+          <img src="fox-color-08-graphite.svg" alt="">
+        </span>
+        <span class="scan-brand__copy">
+          <strong>观势台</strong>
+          <small>ACCOUNT SIGNAL DESK</small>
+        </span>
+      </div>
       <h1 id="scanPhase">等待账号扫码登录</h1>
       <p class="scan-detail" id="scanDetail">在 Edge 中扫码并在手机上确认，登录完成后会自动开始扫描。</p>
       <div class="scan-steps" aria-label="诊断阶段">

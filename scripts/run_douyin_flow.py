@@ -140,6 +140,7 @@ def main() -> int:
     status_file = out / "status.json"
     assets = scripts.parent / "assets" / "dashboard"
     shutil.copy2(assets / "live-scan.html", out / "index.html")
+    shutil.copy2(assets / "fox-color-08-graphite.svg", out / "fox-color-08-graphite.svg")
     shutil.copytree(assets / "fonts", out / "fonts", dirs_exist_ok=True)
     bridge = FlowBridge(out)
     server = LocalFlowServer(out, bridge, preferred_port=args.port)
@@ -424,4 +425,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
