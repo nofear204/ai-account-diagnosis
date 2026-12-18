@@ -132,6 +132,19 @@ def main() -> int:
     except ConfigError as exc:
         print(f"[stage] saved AI configuration could not be loaded: {exc}", flush=True)
         llm_config = LLMConfig()
+
+    scripts = Path(__file__).resolve().parent
+    out = args.output_dir.expanduser().resolve()
+    raw = out / "raw"
+    out.mkdir(parents=True, exist_ok=True)
+    status_file = out / "status.json"
+    assets = scripts.parent / "assets" / "dashboard"
+    shutil.copy2(assets / "live-scan.html", out / "index.html")
+    shutil.copytree(assets / "fonts", out / "fonts", dirs_exist_ok=True)
+    bridge = FlowBridge(out)
+    server = LocalFlowServer(out, bridge, preferred_port=args.port)
+    server.start()
+
     if not llm_config.ready and not args.narrative and not args.no_auto_narrative:
         if args.no_setup_page:
             print(
@@ -146,6 +159,7 @@ def main() -> int:
                 configured = run_setup_page(
                     timeout=args.setup_timeout,
                     open_browser=not args.no_setup_browser,
+                    redirect_url=server.url,
                 )
                 if configured and configured.ready:
                     llm_config = configured
@@ -162,17 +176,6 @@ def main() -> int:
                     flush=True,
                 )
 
-    scripts = Path(__file__).resolve().parent
-    out = args.output_dir.expanduser().resolve()
-    raw = out / "raw"
-    out.mkdir(parents=True, exist_ok=True)
-    status_file = out / "status.json"
-    assets = scripts.parent / "assets" / "dashboard"
-    shutil.copy2(assets / "live-scan.html", out / "index.html")
-    shutil.copytree(assets / "fonts", out / "fonts", dirs_exist_ok=True)
-    bridge = FlowBridge(out)
-    server = LocalFlowServer(out, bridge, preferred_port=args.port)
-    server.start()
     run_started_at = time.time()
     try:
         update_status(status_file, "waiting", 0, "等待账号扫码登录", "在 Edge 中扫码并在手机上确认，登录完成后会自动开始扫描。", 0)
@@ -421,3 +424,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

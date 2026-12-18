@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#000000">
   <meta name="setup-token" content="__SETUP_TOKEN__">
+    <meta name="redirect-url" content="__REDIRECT_URL__">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self'; img-src data:; connect-src 'self'">
   <title>连接 DeepSeek · AI 自动化账号诊断</title>
   <style>
@@ -684,6 +685,12 @@
             [{ opacity: 0, transform: "translateY(16px)" }, { opacity: 1, transform: "translateY(0)" }],
             { duration: 560, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }
           );
+        }
+        const redirectUrl = document.querySelector('meta[name="redirect-url"]');
+        const target = redirectUrl ? redirectUrl.content : "";
+        if (target) {
+          resultCopy.textContent += " 正在跳转到扫描页面…";
+          setTimeout(() => { window.location.href = target; }, 1200);
         }
       }
 

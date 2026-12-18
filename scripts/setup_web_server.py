@@ -78,10 +78,12 @@ class SetupConfigServer:
         self,
         tester: Callable[[str], dict[str, Any]] = default_tester,
         writer: Callable[[str], LLMConfig] = default_writer,
+        redirect_url: str = "",
     ):
         self.bridge = SetupBridge()
         self.tester = tester
         self.writer = writer
+        self.redirect_url = redirect_url
         self.token = secrets.token_urlsafe(24)
         self.server: ThreadingHTTPServer | None = None
         self.thread: threading.Thread | None = None
@@ -91,7 +93,7 @@ class SetupConfigServer:
             / "assets"
             / "dashboard"
             / "setup.html"
-        ).read_text(encoding="utf-8").replace("__SETUP_TOKEN__", self.token)
+        ).read_text(encoding="utf-8").replace("__SETUP_TOKEN__", self.token).replace("__REDIRECT_URL__", self.redirect_url)
         self.fonts_dir = (
             Path(__file__).resolve().parents[1]
             / "assets"
@@ -247,8 +249,9 @@ def run_setup_page(
     open_browser: bool = True,
     tester: Callable[[str], dict[str, Any]] = default_tester,
     writer: Callable[[str], LLMConfig] = default_writer,
+    redirect_url: str = "",
 ) -> LLMConfig | None:
-    server = SetupConfigServer(tester=tester, writer=writer)
+    server = SetupConfigServer(tester=tester, writer=writer, redirect_url=redirect_url)
     server.start()
     print(f"[setup] DeepSeek setup page: {server.url}", flush=True)
     if open_browser:
