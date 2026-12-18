@@ -192,7 +192,7 @@ try {
     [System.IO.File]::WriteAllText(
         $finalHash,
         $hash + "  观势台-Windows.zip" + [Environment]::NewLine,
-        [System.Text.Encoding]::ASCII
+        (New-Object System.Text.UTF8Encoding($false))
     )
 
     Write-Host ""
