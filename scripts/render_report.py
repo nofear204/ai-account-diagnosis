@@ -30,6 +30,7 @@ def main() -> int:
     args.output.mkdir(parents=True, exist_ok=True)
     for filename in (
         "index.html",
+        "particle-stage.html",
         "styles.css",
         "app.js",
         "favicon.svg",

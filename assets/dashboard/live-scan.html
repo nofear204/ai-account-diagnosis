@@ -642,7 +642,7 @@
           action.textContent = "进入最终驾驶舱";
           if (!redirected) {
             redirected = true;
-            const target = status.report_url || "report/index.html?reveal=1";
+            const target = status.report_url || "report/particle-stage.html";
             window.setTimeout(() => window.location.replace(target), 650);
           }
         } else if (status.state === "error") {
@@ -716,7 +716,7 @@
         if (shell.classList.contains("is-error")) {
           window.location.reload();
         } else {
-          window.location.replace("report/index.html?reveal=1");
+          window.location.replace("report/particle-stage.html");
         }
       });
 

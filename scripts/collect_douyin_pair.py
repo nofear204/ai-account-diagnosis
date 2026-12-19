@@ -116,7 +116,7 @@ def update_status(
     phase: str,
     detail: str,
     step: int,
-    report_url: str = "report/index.html?reveal=1",
+    report_url: str = "report/particle-stage.html",
     extra: dict[str, Any] | None = None,
 ) -> None:
     if path is None:
