@@ -1751,6 +1751,7 @@
   }
 
   function finishScan() {
+    stopOverlayHalo();
     stopScanTimers();
     const overlay = $("#scanOverlay");
     overlay.classList.add("is-hidden");
@@ -1760,6 +1761,202 @@
     if (state.revealPending) {
       state.revealPending = false;
       runRevealSequence();
+    }
+  }
+
+
+  // === overlay halo: the same glowing ring used by the live scan page ===
+  const overlayHalo = document.querySelector("#overlayHalo");
+  let haloRaf = 0;
+  let haloRunning = false;
+
+  function startOverlayHalo() {
+    if (!overlayHalo || haloRunning) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const ctx = overlayHalo.getContext("2d");
+    if (!ctx) return;
+    haloRunning = true;
+    const TAU = Math.PI * 2;
+    const glow = document.createElement("canvas");
+    const glowCtx = glow.getContext("2d");
+    let W = 0;
+    let H = 0;
+    let dpr = 1;
+    let stars = [];
+
+    const STOPS = [
+      [0, [255, 116, 64]],
+      [48, [255, 66, 54]],
+      [92, [64, 214, 255]],
+      [140, [92, 148, 255]],
+      [182, [214, 92, 255]],
+      [228, [255, 82, 190]],
+      [272, [255, 70, 58]],
+      [318, [255, 158, 74]],
+      [360, [255, 116, 64]]
+    ];
+
+    function ringColor(deg) {
+      const d = ((deg % 360) + 360) % 360;
+      for (let i = 1; i < STOPS.length; i += 1) {
+        if (d <= STOPS[i][0]) {
+          const a0 = STOPS[i - 1][0];
+          const c0 = STOPS[i - 1][1];
+          const a1 = STOPS[i][0];
+          const c1 = STOPS[i][1];
+          const t = (d - a0) / (a1 - a0 || 1);
+          return [
+            c0[0] + (c1[0] - c0[0]) * t,
+            c0[1] + (c1[1] - c0[1]) * t,
+            c0[2] + (c1[2] - c0[2]) * t
+          ];
+        }
+      }
+      return STOPS[0][1];
+    }
+
+    function resize() {
+      const rect = overlayHalo.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      W = rect.width;
+      H = rect.height;
+      overlayHalo.width = Math.round(W * dpr);
+      overlayHalo.height = Math.round(H * dpr);
+      glow.width = overlayHalo.width;
+      glow.height = overlayHalo.height;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      glowCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      stars = Array.from({ length: 90 }, () => ({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: Math.random() * 1.2 + 0.2,
+        a: Math.random() * 0.4 + 0.08,
+        s: Math.random() * 1.4 + 0.35,
+        p: Math.random() * TAU
+      }));
+    }
+
+    function drawStrands(time) {
+      const cx = W / 2;
+      const cy = H / 2;
+      const size = Math.min(W, H);
+      const baseR = size * 0.355;
+      const breath = 1 + Math.sin(time * 0.55) * 0.012;
+      const strands = 12;
+      const points = 160;
+      glowCtx.clearRect(0, 0, W, H);
+      glowCtx.save();
+      glowCtx.translate(cx, cy);
+      glowCtx.rotate(time * 0.07);
+      glowCtx.globalCompositeOperation = "lighter";
+      glowCtx.lineCap = "round";
+      for (let s = 0; s < strands; s += 1) {
+        const layer = s / (strands - 1);
+        const offset = (layer - 0.5) * size * 0.1;
+        const amp = baseR * (0.06 + 0.032 * Math.sin(s * 2.3 + 1));
+        const waves = 3 + (s % 4);
+        const drift = time * (0.55 + 0.14 * s) + s * 1.7;
+        for (let pass = 0; pass < 3; pass += 1) {
+          const halo = pass === 0;
+          const wide = pass === 1;
+          glowCtx.lineWidth = halo ? 20 : wide ? 9 : 2.6;
+          glowCtx.globalAlpha = halo ? 0.022 : wide ? 0.055 : 0.7;
+          const buckets = new Map();
+          const step = halo ? 6 : wide ? 3 : 1;
+          for (let i = 0; i < points; i += step) {
+            const t0 = (i / points) * TAU;
+            const t1 = ((i + step) / points) * TAU;
+            const wobble0 = Math.sin(waves * t0 + drift) * amp + Math.sin(7 * t0 - time * 0.7 + s) * amp * 0.35;
+            const wobble1 = Math.sin(waves * t1 + drift) * amp + Math.sin(7 * t1 - time * 0.7 + s) * amp * 0.35;
+            const r0 = baseR * breath + offset + wobble0;
+            const r1 = baseR * breath + offset + wobble1;
+            const c = ringColor((t0 * 180) / Math.PI);
+            const key = (c[0] | 0) + "," + (c[1] | 0) + "," + (c[2] | 0);
+            let bucket = buckets.get(key);
+            if (!bucket) {
+              bucket = { color: c, segs: [] };
+              buckets.set(key, bucket);
+            }
+            bucket.segs.push(Math.cos(t0) * r0, Math.sin(t0) * r0, Math.cos(t1) * r1, Math.sin(t1) * r1);
+          }
+          for (const bucket of buckets.values()) {
+            const c = bucket.color;
+            glowCtx.strokeStyle = "rgb(" + (c[0] | 0) + ", " + (c[1] | 0) + ", " + (c[2] | 0) + ")";
+            glowCtx.beginPath();
+            const segs = bucket.segs;
+            for (let k = 0; k < segs.length; k += 4) {
+              glowCtx.moveTo(segs[k], segs[k + 1]);
+              glowCtx.lineTo(segs[k + 2], segs[k + 3]);
+            }
+            glowCtx.stroke();
+          }
+        }
+      }
+      for (let g = 0; g < 3; g += 1) {
+        const angle = time * (0.5 + g * 0.17) + g * 2.2;
+        const c = ringColor((angle * 180) / Math.PI);
+        glowCtx.globalAlpha = 0.5;
+        glowCtx.strokeStyle = "rgb(" + (c[0] | 0) + ", " + (c[1] | 0) + ", " + (c[2] | 0) + ")";
+        glowCtx.lineWidth = 5;
+        glowCtx.beginPath();
+        glowCtx.arc(0, 0, baseR * breath, angle, angle + 0.4);
+        glowCtx.stroke();
+        glowCtx.globalAlpha = 0.85;
+        glowCtx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+        glowCtx.lineWidth = 1.6;
+        glowCtx.beginPath();
+        glowCtx.arc(0, 0, baseR * breath, angle + 0.08, angle + 0.3);
+        glowCtx.stroke();
+      }
+      glowCtx.restore();
+    }
+
+    function drawStars(time) {
+      for (const star of stars) {
+        const twinkle = 0.55 + 0.45 * Math.sin(time * star.s + star.p);
+        ctx.globalAlpha = star.a * twinkle;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.r, 0, TAU);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function render(time) {
+      if (!W || !H) return;
+      drawStrands(time);
+      ctx.clearRect(0, 0, W, H);
+      drawStars(time);
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      if ("filter" in ctx) {
+        ctx.filter = "blur(18px)";
+        ctx.globalAlpha = 1;
+        ctx.drawImage(glow, 0, 0, W, H);
+        ctx.filter = "none";
+      }
+      ctx.globalAlpha = 1;
+      ctx.drawImage(glow, 0, 0, W, H);
+      ctx.restore();
+    }
+
+    function loop(now) {
+      if (!haloRunning) return;
+      render(now / 1000);
+      haloRaf = window.requestAnimationFrame(loop);
+    }
+
+    resize();
+    haloRaf = window.requestAnimationFrame(loop);
+  }
+
+  function stopOverlayHalo() {
+    haloRunning = false;
+    if (haloRaf) {
+      window.cancelAnimationFrame(haloRaf);
+      haloRaf = 0;
     }
   }
 
@@ -1780,6 +1977,7 @@
     overlay.removeAttribute("aria-hidden");
     document.body.classList.add("is-scanning");
     document.body.classList.remove("is-ready");
+    startOverlayHalo();
     if (document.body.classList.contains("is-reveal")) state.revealPending = true;
     const phases = [
       ["正在建立账号信号图谱", "读取公开口径、校准统计周期与数据来源"],

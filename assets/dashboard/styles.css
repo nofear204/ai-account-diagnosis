@@ -187,16 +187,6 @@ a {
   border-radius: 24px;
 }
 
-.scan-overlay::after {
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 2px;
-  background: var(--lime);
-  opacity: 0.65;
-  animation: overlay-scan 2.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
-}
-
 .scan-overlay.is-hidden {
   visibility: hidden;
   opacity: 0;
@@ -210,60 +200,34 @@ a {
   justify-self: center;
 }
 
-.scan-overlay__orbit,
-.scan-overlay__beam,
-.scan-overlay__core {
+.scan-overlay__halo {
   position: absolute;
-  border-radius: 50%;
-}
-
-.scan-overlay__orbit {
   inset: 0;
-  border: 1px solid rgba(113, 229, 210, 0.42);
-}
-
-.scan-overlay__orbit::before,
-.scan-overlay__orbit::after {
-  position: absolute;
-  content: "";
-  border-radius: 50%;
-}
-
-.scan-overlay__orbit::before {
-  inset: 12%;
-  border: 1px solid rgba(200, 255, 74, 0.36);
-}
-
-.scan-overlay__orbit::after {
-  inset: 26%;
-  border: 1px dashed rgba(242, 246, 233, 0.25);
-  animation: orbit-spin 9s linear infinite reverse;
-}
-
-.scan-overlay__beam {
-  inset: 5%;
-  background: conic-gradient(from 20deg, transparent 0 72%, rgba(200, 255, 74, 0.05) 77%, rgba(200, 255, 74, 0.95) 99.5%, transparent 100%);
-  mask: radial-gradient(circle, transparent 0 49%, #000 50% 100%);
-  animation: orbit-spin 2.2s linear infinite;
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .scan-overlay__core {
-  inset: 35%;
+  position: absolute;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(200, 255, 74, 0.5);
-  color: var(--lime);
-  background: var(--surface);
+  color: var(--text);
   font-family: var(--number);
-  font-size: clamp(44px, 5vw, 76px);
+  font-size: clamp(54px, 6vw, 96px);
   font-weight: 600;
   line-height: 1;
+  text-shadow: 0 0 18px rgba(255, 255, 255, 0.38), 0 0 64px rgba(255, 255, 255, 0.2);
+  pointer-events: none;
 }
 
 .scan-overlay__core small {
-  margin: 8px 0 0 4px;
-  font-size: 0.45em;
+  margin: 12px 0 0 6px;
+  font-size: 0.38em;
+  color: var(--muted);
+  text-shadow: none;
 }
 
 .scan-overlay__copy {

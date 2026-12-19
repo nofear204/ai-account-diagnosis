@@ -18,8 +18,7 @@
 
   <div class="scan-overlay" id="scanOverlay" role="status" aria-live="polite" aria-label="AI 正在校准账号信号">
     <div class="scan-overlay__frame" aria-hidden="true">
-      <div class="scan-overlay__orbit"></div>
-      <div class="scan-overlay__beam"></div>
+      <canvas class="scan-overlay__halo" id="overlayHalo" aria-hidden="true"></canvas>
       <div class="scan-overlay__core">
         <span id="scanPercent">00</span><small>%</small>
       </div>
