@@ -92,65 +92,39 @@
 
     .scan-frame {
       position: relative;
-      width: min(42vw, 480px);
+      width: min(46vw, 560px);
       aspect-ratio: 1;
       justify-self: center;
     }
 
-    .scan-orbit,
-    .scan-beam,
-    .scan-core {
+    .scan-halo {
       position: absolute;
-      border-radius: 50%;
-    }
-
-    .scan-orbit {
       inset: 0;
-      border: 1px solid rgba(119, 230, 212, 0.4);
-    }
-
-    .scan-orbit::before,
-    .scan-orbit::after {
-      position: absolute;
-      content: "";
-      border-radius: 50%;
-    }
-
-    .scan-orbit::before {
-      inset: 12%;
-      border: 1px solid rgba(204, 255, 77, 0.36);
-    }
-
-    .scan-orbit::after {
-      inset: 26%;
-      border: 1px dashed rgba(245, 245, 245, 0.24);
-      animation: orbit-spin 9s linear infinite reverse;
-    }
-
-    .scan-beam {
-      inset: 5%;
-      background: conic-gradient(from 20deg, transparent 0 72%, rgba(204, 255, 77, 0.05) 77%, rgba(204, 255, 77, 0.95) 99.5%, transparent 100%);
-      mask: radial-gradient(circle, transparent 0 49%, #000 50% 100%);
-      animation: orbit-spin 2.2s linear infinite;
+      display: block;
+      width: 100%;
+      height: 100%;
     }
 
     .scan-core {
-      inset: 35%;
+      position: absolute;
+      inset: 0;
       display: flex;
       align-items: center;
       justify-content: center;
-      border: 1px solid rgba(204, 255, 77, 0.5);
-      color: var(--lime);
-      background: var(--surface);
+      color: var(--text);
       font-family: var(--number);
-      font-size: clamp(44px, 5vw, 76px);
+      font-size: clamp(54px, 6vw, 96px);
       font-weight: 600;
       line-height: 1;
+      text-shadow: 0 0 18px rgba(255, 255, 255, 0.38), 0 0 64px rgba(255, 255, 255, 0.2);
+      pointer-events: none;
     }
 
     .scan-core small {
-      margin: 8px 0 0 4px;
-      font-size: 0.45em;
+      margin: 12px 0 0 6px;
+      font-size: 0.38em;
+      color: var(--muted);
+      text-shadow: none;
     }
 
     .scan-copy {
@@ -474,18 +448,14 @@
       background: var(--amber);
     }
 
-    .scan-shell.is-export-gate .scan-orbit::after,
-    .scan-shell.is-export-gate .scan-beam {
-      animation-play-state: paused;
-    }
-
-    .scan-shell.is-export-gate .scan-beam {
-      opacity: 0.42;
+    .scan-shell.is-export-gate .scan-halo {
+      opacity: 0.4;
+      filter: saturate(0.55);
     }
 
     .scan-shell.is-export-gate .scan-core {
-      border-color: rgba(255, 209, 102, 0.54);
       color: var(--amber);
+      text-shadow: 0 0 18px rgba(255, 209, 102, 0.4), 0 0 64px rgba(255, 209, 102, 0.22);
     }
 
     .scan-shell.is-export-gate .scan-copy h1 {
@@ -497,9 +467,9 @@
       margin-top: 22px;
     }
 
+    .is-error .scan-halo { opacity: 0.5; filter: saturate(0.4); }
     .is-error .scan-copy h1 { color: var(--amber); }
 
-    @keyframes orbit-spin { to { transform: rotate(360deg); } }
     @keyframes overlay-scan {
       from { transform: translateX(-2px); opacity: 0; }
       20% { opacity: 0.7; }
@@ -536,8 +506,7 @@
 <body>
   <main class="scan-shell" id="scanShell" aria-live="polite">
     <div class="scan-frame" aria-hidden="true">
-      <div class="scan-orbit"></div>
-      <div class="scan-beam"></div>
+      <canvas class="scan-halo" id="scanHalo"></canvas>
       <div class="scan-core"><span id="scanPercent">00</span><small>%</small></div>
     </div>
     <section class="scan-copy">
@@ -782,6 +751,215 @@
       }
 
       poll();
+    })();
+  </script>
+
+  <script>
+    (() => {
+      const canvas = document.querySelector("#scanHalo");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+      const TAU = Math.PI * 2;
+      const glow = document.createElement("canvas");
+      const glowCtx = glow.getContext("2d");
+      let width = 0;
+      let height = 0;
+      let dpr = 1;
+      let stars = [];
+
+      // Ring palette sampled by angle (canvas coords: 0 = right, 90 = bottom).
+      const STOPS = [
+        [0, [255, 116, 64]],
+        [48, [255, 66, 54]],
+        [92, [64, 214, 255]],
+        [140, [92, 148, 255]],
+        [182, [214, 92, 255]],
+        [228, [255, 82, 190]],
+        [272, [255, 70, 58]],
+        [318, [255, 158, 74]],
+        [360, [255, 116, 64]]
+      ];
+
+      function ringColor(deg) {
+        const d = ((deg % 360) + 360) % 360;
+        for (let i = 1; i < STOPS.length; i += 1) {
+          if (d <= STOPS[i][0]) {
+            const a0 = STOPS[i - 1][0];
+            const c0 = STOPS[i - 1][1];
+            const a1 = STOPS[i][0];
+            const c1 = STOPS[i][1];
+            const t = (d - a0) / (a1 - a0 || 1);
+            return [
+              c0[0] + (c1[0] - c0[0]) * t,
+              c0[1] + (c1[1] - c0[1]) * t,
+              c0[2] + (c1[2] - c0[2]) * t
+            ];
+          }
+        }
+        return STOPS[0][1];
+      }
+
+      function resize() {
+        const rect = canvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        dpr = Math.min(2, window.devicePixelRatio || 1);
+        width = rect.width;
+        height = rect.height;
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+        glow.width = canvas.width;
+        glow.height = canvas.height;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        glowCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        stars = Array.from({ length: 130 }, () => ({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          r: Math.random() * 1.3 + 0.25,
+          a: Math.random() * 0.45 + 0.1,
+          s: Math.random() * 1.5 + 0.35,
+          p: Math.random() * TAU
+        }));
+      }
+
+      function drawStrands(time) {
+        const cx = width / 2;
+        const cy = height / 2;
+        const size = Math.min(width, height);
+        const baseR = size * 0.355;
+        const breath = 1 + Math.sin(time * 0.55) * 0.012;
+        const strands = 12;
+        const points = 160;
+        glowCtx.clearRect(0, 0, width, height);
+        glowCtx.save();
+        glowCtx.translate(cx, cy);
+        glowCtx.rotate(time * 0.07);
+        glowCtx.globalCompositeOperation = "lighter";
+        glowCtx.lineCap = "round";
+        for (let s = 0; s < strands; s += 1) {
+          const layer = s / (strands - 1);
+          const offset = (layer - 0.5) * size * 0.1;
+          const amp = baseR * (0.06 + 0.032 * Math.sin(s * 2.3 + 1));
+          const waves = 3 + (s % 4);
+          const drift = time * (0.55 + 0.14 * s) + s * 1.7;
+          for (let pass = 0; pass < 3; pass += 1) {
+            const halo = pass === 0;
+            const wide = pass === 1;
+            glowCtx.lineWidth = halo ? 20 : wide ? 9 : 2.6;
+            glowCtx.globalAlpha = halo ? 0.022 : wide ? 0.055 : 0.7;
+            const buckets = new Map();
+            const step = halo ? 6 : wide ? 3 : 1;
+            for (let i = 0; i < points; i += step) {
+              const t0 = (i / points) * TAU;
+              const t1 = ((i + step) / points) * TAU;
+              const wobble0 = Math.sin(waves * t0 + drift) * amp + Math.sin(7 * t0 - time * 0.7 + s) * amp * 0.35;
+              const wobble1 = Math.sin(waves * t1 + drift) * amp + Math.sin(7 * t1 - time * 0.7 + s) * amp * 0.35;
+              const r0 = baseR * breath + offset + wobble0;
+              const r1 = baseR * breath + offset + wobble1;
+              const c = ringColor((t0 * 180) / Math.PI);
+              const key = (c[0] | 0) + "," + (c[1] | 0) + "," + (c[2] | 0);
+              let bucket = buckets.get(key);
+              if (!bucket) {
+                bucket = { color: c, segs: [] };
+                buckets.set(key, bucket);
+              }
+              bucket.segs.push(Math.cos(t0) * r0, Math.sin(t0) * r0, Math.cos(t1) * r1, Math.sin(t1) * r1);
+            }
+            for (const bucket of buckets.values()) {
+              const c = bucket.color;
+              glowCtx.strokeStyle = "rgb(" + (c[0] | 0) + ", " + (c[1] | 0) + ", " + (c[2] | 0) + ")";
+              glowCtx.beginPath();
+              const segs = bucket.segs;
+              for (let k = 0; k < segs.length; k += 4) {
+                glowCtx.moveTo(segs[k], segs[k + 1]);
+                glowCtx.lineTo(segs[k + 2], segs[k + 3]);
+              }
+              glowCtx.stroke();
+            }
+          }
+        }
+        // Traveling glints along the ring.
+        for (let g = 0; g < 3; g += 1) {
+          const angle = time * (0.5 + g * 0.17) + g * 2.2;
+          const c = ringColor((angle * 180) / Math.PI);
+          glowCtx.globalAlpha = 0.5;
+          glowCtx.strokeStyle = "rgb(" + (c[0] | 0) + ", " + (c[1] | 0) + ", " + (c[2] | 0) + ")";
+          glowCtx.lineWidth = 5;
+          glowCtx.beginPath();
+          glowCtx.arc(0, 0, baseR * breath, angle, angle + 0.4);
+          glowCtx.stroke();
+          glowCtx.globalAlpha = 0.85;
+          glowCtx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+          glowCtx.lineWidth = 1.6;
+          glowCtx.beginPath();
+          glowCtx.arc(0, 0, baseR * breath, angle + 0.08, angle + 0.3);
+          glowCtx.stroke();
+        }
+        glowCtx.restore();
+      }
+
+      function drawStars(time) {
+        for (const star of stars) {
+          const twinkle = 0.55 + 0.45 * Math.sin(time * star.s + star.p);
+          ctx.globalAlpha = star.a * twinkle;
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(star.x, star.y, star.r, 0, TAU);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      function render(time) {
+        if (!width || !height) return;
+        drawStrands(time);
+        ctx.clearRect(0, 0, width, height);
+        drawStars(time);
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        if ("filter" in ctx) {
+          ctx.filter = "blur(18px)";
+          ctx.globalAlpha = 1;
+          ctx.drawImage(glow, 0, 0, width, height);
+          ctx.filter = "none";
+        }
+        ctx.globalAlpha = 1;
+        ctx.drawImage(glow, 0, 0, width, height);
+        ctx.restore();
+      }
+
+      let rafId = 0;
+      function loop(now) {
+        render(now / 1000);
+        rafId = window.requestAnimationFrame(loop);
+      }
+
+      resize();
+      if (reducedMotion.matches) {
+        render(12.3);
+      } else {
+        rafId = window.requestAnimationFrame(loop);
+      }
+      if ("ResizeObserver" in window) {
+        new ResizeObserver(() => {
+          resize();
+          if (reducedMotion.matches) render(12.3);
+        }).observe(canvas);
+      } else {
+        window.addEventListener("resize", () => {
+          resize();
+          if (reducedMotion.matches) render(12.3);
+        });
+      }
+      reducedMotion.addEventListener("change", (event) => {
+        if (event.matches) {
+          window.cancelAnimationFrame(rafId);
+          render(12.3);
+        } else {
+          rafId = window.requestAnimationFrame(loop);
+        }
+      });
     })();
   </script>
 </body>
