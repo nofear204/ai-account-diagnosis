@@ -74,8 +74,8 @@ def main() -> int:
     parser.add_argument(
         "--max-work-details",
         type=int,
-        default=12,
-        help="recent work detail pages to expand after account overview (default: 12; 0 disables)",
+        default=30,
+        help="recent work detail pages to expand after account overview (default: 30; 0 disables)",
     )
     parser.add_argument(
         "--reuse-raw",

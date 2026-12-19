@@ -551,7 +551,7 @@ def collect_pair(
     demo_delay: float = 0.0,
     status_file: Path | None = None,
     auto_export: bool = True,
-    max_work_details: int = 12,
+    max_work_details: int = 30,
 ) -> tuple[Path, Path]:
     try:
         from DrissionPage import Chromium, ChromiumOptions
@@ -722,7 +722,7 @@ def main() -> int:
     parser.add_argument("--demo-delay", type=float, default=0.0)
     parser.add_argument("--status-file", type=Path)
     parser.add_argument("--no-auto-export", action="store_true")
-    parser.add_argument("--max-work-details", type=int, default=12)
+    parser.add_argument("--max-work-details", type=int, default=30)
     args = parser.parse_args()
     collect_pair(
         args.profile,
