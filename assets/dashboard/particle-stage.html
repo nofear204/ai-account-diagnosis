@@ -29,9 +29,9 @@
       --bg: #04040c;
       --text: #f4f2ff;
       --muted: #a9a6c6;
-      --faint: #6f6c92;
+      --faint: #9491b8;
       --gold: #ffc46e;
-      --gold-soft: rgba(255, 196, 110, 0.65);
+      --gold-soft: #e6b871;
       --ui: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
       --number: "Barlow Condensed", "Microsoft YaHei UI", sans-serif;
     }
@@ -108,7 +108,6 @@
       overflow: hidden;
       border-radius: 13px;
       background: var(--gold);
-      box-shadow: 0 0 26px rgba(255, 196, 110, 0.35);
     }
 
     .brand__mark img {
@@ -161,12 +160,13 @@
     .hero-score { position: relative; width: fit-content; max-width: 100%; }
 
     .hero-label {
-      margin: 0 0 6px 6px;
-      text-shadow: 0 2px 14px rgba(4, 4, 12, 0.95), 0 0 30px rgba(4, 4, 12, 0.8);
+      position: relative;
+      z-index: 2;
+      margin: 0 0 10px 10px;
       color: var(--gold-soft);
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 700;
-      letter-spacing: 0.22em;
+      letter-spacing: 0.18em;
       text-transform: uppercase;
       opacity: 0;
       animation: rise-in 800ms 500ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -184,7 +184,7 @@
 
     .hero-number canvas {
       position: absolute;
-      inset: -46% -60%;
+      inset: -30% -28% -32% 14%;
       z-index: -1;
       display: block;
       pointer-events: none;
@@ -197,7 +197,7 @@
       font-weight: 600;
       line-height: 0.86;
       letter-spacing: -0.01em;
-      text-shadow: 0 0 34px rgba(255, 196, 110, 0.55), 0 0 120px rgba(255, 150, 60, 0.3);
+      text-shadow: 0 8px 28px rgba(4, 4, 12, 0.72);
     }
 
     .hero-number small {
@@ -208,18 +208,22 @@
     }
 
     .hero-note {
+      position: relative;
+      z-index: 2;
       margin: 14px 0 0 8px;
       color: var(--muted);
       font-size: 14px;
       letter-spacing: 0.04em;
       opacity: 0;
-      animation: rise-in 800ms 1000ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      animation: rise-in 700ms 900ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
     .hero-actions {
+      position: relative;
+      z-index: 2;
       margin: 34px 0 0 8px;
       opacity: 0;
-      animation: rise-in 800ms 1300ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      animation: rise-in 700ms 1100ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
       pointer-events: auto;
     }
 
@@ -236,13 +240,21 @@
       font: 800 15px var(--ui);
       letter-spacing: 0.06em;
       cursor: pointer;
-      box-shadow: 0 0 34px rgba(255, 185, 94, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.6);
-      transition: transform 200ms ease, box-shadow 200ms ease;
+      box-shadow: 0 8px 24px rgba(4, 4, 12, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+      transition: transform 200ms ease, box-shadow 200ms ease, filter 200ms ease;
     }
 
     .enter-button:hover {
       transform: translateY(-2px);
-      box-shadow: 0 6px 44px rgba(255, 185, 94, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+      box-shadow: 0 10px 28px rgba(4, 4, 12, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    }
+    .enter-button:active {
+      transform: translateY(0);
+      filter: brightness(0.96);
+    }
+    .enter-button:focus-visible {
+      outline: 2px solid #ffffff;
+      outline-offset: 4px;
     }
 
     /* ---------- glass cards ---------- */
@@ -255,17 +267,17 @@
       position: relative;
       padding: 18px 20px 16px;
       border: 1px solid rgba(255, 255, 255, 0.11);
-      border-radius: 18px;
+      border-radius: 16px;
       background: linear-gradient(150deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.015));
       backdrop-filter: blur(16px) saturate(1.3);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 18px 46px rgba(0, 0, 0, 0.35);
       opacity: 0;
-      animation: card-in 800ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      animation: card-in 650ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
-    .glass-card:nth-child(1) { animation-delay: 1150ms; }
-    .glass-card:nth-child(2) { animation-delay: 1300ms; }
-    .glass-card:nth-child(3) { animation-delay: 1450ms; }
+    .glass-card:nth-child(1) { animation-delay: 900ms; }
+    .glass-card:nth-child(2) { animation-delay: 1030ms; }
+    .glass-card:nth-child(3) { animation-delay: 1160ms; }
 
     .glass-card--warm {
       border-color: rgba(255, 190, 110, 0.3);
@@ -275,39 +287,61 @@
     .glass-card small {
       display: block;
       color: var(--faint);
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
+      letter-spacing: 0.12em;
     }
 
     .glass-card strong {
       display: block;
-      margin-top: 6px;
-      font-family: var(--number);
-      font-size: 30px;
-      font-weight: 600;
-      line-height: 1.05;
+      margin-top: 7px;
+      font-family: var(--ui);
+      font-size: 23px;
+      font-weight: 800;
+      line-height: 1.3;
+      letter-spacing: -0.02em;
     }
 
     .glass-card p {
-      margin: 6px 0 0;
+      margin: 7px 0 0;
       color: var(--muted);
-      font-size: 12px;
-      line-height: 1.5;
+      font-size: 12.5px;
+      line-height: 1.55;
     }
 
     .glass-card--warm strong { color: var(--gold); }
+    .glass-card:last-child strong { max-width: 7.5em; }
 
     /* ---------- footer ---------- */
     .stage-foot {
       display: flex;
-      align-items: flex-end;
+      align-items: center;
       justify-content: space-between;
       gap: 20px;
       color: var(--faint);
-      font-size: 12px;
-      letter-spacing: 0.08em;
+      font-size: 11px;
+      letter-spacing: 0.05em;
+    }
+
+    .journey {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    .journey span {
+      color: var(--faint);
+      white-space: nowrap;
+    }
+
+    .journey span.is-done { color: var(--muted); }
+    .journey span.is-now { color: var(--gold); font-weight: 800; }
+    .journey i {
+      width: 22px;
+      height: 1px;
+      background: rgba(255, 255, 255, 0.22);
     }
 
     .advance {
@@ -316,7 +350,7 @@
       justify-items: end;
     }
 
-    .advance span { color: var(--muted); }
+    .advance span { color: var(--muted); white-space: nowrap; }
 
     .advance__bar {
       width: min(300px, 34vw);
@@ -335,7 +369,6 @@
       content: "";
       transform: translateX(-100%);
       animation: advance-run 7000ms 1200ms linear forwards;
-      box-shadow: 0 0 12px rgba(255, 190, 110, 0.7);
     }
 
     @keyframes helix-in { to { opacity: 1; } }
@@ -377,6 +410,11 @@
       .who__copy { display: none; }
     }
 
+    @media (max-width: 600px) {
+      .journey { display: none; }
+      .advance__bar { width: 150px; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
         animation-duration: 0.001ms !important;
@@ -386,6 +424,18 @@
       }
       #helix, .hero-label, .hero-number, .hero-note, .hero-actions, .glass-card { opacity: 1; }
       .advance__bar::after { transform: translateX(0); }
+    }
+
+    html.is-instant #helix,
+    html.is-instant .hero-label,
+    html.is-instant .hero-number,
+    html.is-instant .hero-note,
+    html.is-instant .hero-actions,
+    html.is-instant .glass-card {
+      opacity: 1 !important;
+      animation: none !important;
+      transform: none !important;
+      filter: none !important;
     }
   </style>
 </head>
@@ -424,7 +474,7 @@
         <p class="hero-note" id="heroNote">六维评估 · 2026.11.17 — 2026.12.16 · 合成示例数据</p>
         <div class="hero-actions">
           <button class="enter-button" id="enterButton" type="button">
-            进入诊断报告
+            进入行星全景
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
           </button>
         </div>
@@ -450,9 +500,15 @@
     </main>
 
     <footer class="stage-foot">
-      <span>观势台 · 诊断信号全景</span>
+      <div class="journey" aria-label="诊断流程">
+        <span class="is-done">扫描完成</span>
+        <i aria-hidden="true"></i>
+        <span class="is-now" aria-current="step">信号全景</span>
+        <i aria-hidden="true"></i>
+        <span>六维行星</span>
+      </div>
       <div class="advance">
-        <span>正在进入诊断报告…</span>
+        <span>即将进入六维行星…</span>
         <div class="advance__bar" aria-hidden="true"></div>
       </div>
     </footer>
@@ -462,6 +518,8 @@
     (() => {
       const TAU = Math.PI * 2;
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+      const params = new URLSearchParams(location.search);
+      if (params.get("instant") === "1") document.documentElement.classList.add("is-instant");
 
       // ---------- golden sprite ----------
       const sprite = document.createElement("canvas");
@@ -883,7 +941,6 @@
       // ---------- advance to the next screen ----------
       // `next` names the page that follows this stage (default: the planet overview). `demo=1` marks a
       // scripted demo chain and is passed on, so the next page can offer a replay control.
-      const params = new URLSearchParams(location.search);
       const here = location.pathname.substring(0, location.pathname.lastIndexOf("/") + 1);
       const nextPage = (() => {
         const url = new URL(params.get("next") || "galaxy-demo.html", location.href);
