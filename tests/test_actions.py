@@ -32,7 +32,9 @@ class ActionPlanTests(unittest.TestCase):
         report = build_report(partial)
 
         conversion = next(item for item in report["dimensions"] if item["id"] == "conversion")
-        self.assertIsNone(conversion["score"])
+        self.assertIsNotNone(conversion["score"])
+        self.assertEqual(conversion["score_method"], "heuristic_proxy")
+        self.assertIn("不代表真实转化率", conversion["summary"])
         self.assertEqual(report["actions"]["headline"], "7 天做一轮有证据的改进实验")
         self.assertNotIn("conversion", [move["dimension"] for move in report["actions"]["priority_moves"]])
         all_tasks = " ".join(day["task"] for day in report["actions"]["days"])

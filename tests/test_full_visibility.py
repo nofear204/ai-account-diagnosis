@@ -121,6 +121,13 @@ class FullVisibilityTests(unittest.TestCase):
 
         report = build_report(account)
         self.assertEqual(len(report["work_analyses"]), 1)
+        self.assertTrue(all(item["score"] is not None for item in report["dimensions"]))
+        self.assertTrue(report["score"]["includes_heuristic"])
+        self.assertGreaterEqual(report["score"]["total"], 0)
+        self.assertIn("启发式", report["meta"]["scoring_note"])
+        conversion = next(item for item in report["dimensions"] if item["id"] == "conversion")
+        self.assertEqual(conversion["score_method"], "heuristic_proxy")
+        self.assertIn("不代表真实转化率", conversion["summary"])
         traffic = next(item for item in report["dimensions"] if item["id"] == "traffic")
         search = next(item for item in traffic["components"] if item["name"] == "搜索流量占比")
         self.assertEqual(search["display"], "20.0%")

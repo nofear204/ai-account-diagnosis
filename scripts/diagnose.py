@@ -55,6 +55,40 @@ def target_score(value: float | None, target: float | None) -> float | None:
     return min(100.0, 80.0 * value / target)
 
 
+def linear_target_score(value: float | None, target: float) -> float | None:
+    """Heuristic score: reaching the documented rule-of-thumb target earns 100."""
+    if value is None or target <= 0:
+        return None
+    return max(0.0, min(100.0, value / target * 100.0))
+
+
+def recommendation_balance_score(value: float | None) -> float | None:
+    """Heuristic: reward recommendation reach while penalising excessive channel dependence."""
+    if value is None:
+        return None
+    if value <= 0.55:
+        return max(0.0, min(90.0, value / 0.55 * 90.0))
+    if value <= 0.72:
+        return 90.0 + (value - 0.55) / 0.17 * 10.0
+    return max(35.0, 100.0 - (value - 0.72) / 0.28 * 55.0)
+
+
+def heuristic_block(rubric: str, method: str = "heuristic") -> dict[str, Any]:
+    return {"score_method": method, "rubric": rubric}
+
+
+def scored_ratio(
+    value: float | None,
+    block: dict[str, Any] | None,
+    heuristic: Any | None = None,
+) -> float | None:
+    """Prefer an official peer/benchmark score; only fall back to a labelled heuristic."""
+    score = ratio_score(value, block)
+    if score is not None or value is None or heuristic is None:
+        return score
+    return heuristic(value)
+
+
 def weighted_average(parts: list[tuple[float | None, float]]) -> float | None:
     available = [(score, weight) for score, weight in parts if score is not None]
     if not available:
@@ -107,7 +141,18 @@ def component(
 ) -> dict[str, Any]:
     display = display_value(value, unit)
     peer_note = str(block.get("peer_note") or "") if block else ""
-    reference = peer_note or reference_text(block)
+    rubric = str(block.get("rubric") or "") if block else ""
+    reference = peer_note or rubric or reference_text(block)
+    score_method = str(block.get("score_method") or "") if block else ""
+    if score is None:
+        score_method = "missing"
+    elif not score_method:
+        if number((block or {}).get("peer_percentile")) is not None:
+            score_method = "platform_peer_percentile"
+        elif number((block or {}).get("benchmark")) is not None:
+            score_method = "reference_benchmark"
+        else:
+            score_method = "rule"
     if score is None:
         tone = "missing"
     elif score < 60:
@@ -127,9 +172,36 @@ def component(
         "display": display,
         "reference": reference,
         "peer_note": peer_note,
+        "score_method": score_method,
         "tone": tone,
         "source": source,
     }
+
+
+def ratio_component(
+    name: str,
+    value: float | None,
+    weight: float,
+    unit: str,
+    block: dict[str, Any] | None,
+    source: str,
+    heuristic: Any | None = None,
+    rubric: str = "",
+) -> dict[str, Any]:
+    official = ratio_score(value, block)
+    if official is not None:
+        return component(name, official, weight, value, unit, block, source)
+    if value is not None and heuristic is not None:
+        return component(
+            name,
+            heuristic(value),
+            weight,
+            value,
+            unit,
+            heuristic_block(rubric),
+            source,
+        )
+    return component(name, None, weight, value, unit, block, source)
 
 
 def status_for(score: float | None) -> tuple[str, str]:
@@ -206,11 +278,18 @@ def make_dimensions(data: dict[str, Any]) -> list[dict[str, Any]]:
         if posts_target is not None
         else None
     )
-    posts_component_block = (
-        posts
-        if number(posts.get("peer_percentile")) is not None
-        else posts_reference
-    )
+    if number(posts.get("peer_percentile")) is not None:
+        posts_component_block = posts
+        posts_effective_score = number(posts.get("peer_percentile"))
+    elif posts_reference is not None:
+        posts_component_block = posts_reference
+        posts_effective_score = target_score(posts_value, posts_target)
+    elif posts_value is not None:
+        posts_component_block = heuristic_block("观势台启发式：7天投稿 ≥12 条为100分")
+        posts_effective_score = linear_target_score(posts_value, 12)
+    else:
+        posts_component_block = None
+        posts_effective_score = None
     leads_reference = (
         {"unit": "count", "benchmark": lead_target, "top_quartile": lead_target * 1.18}
         if lead_target is not None
@@ -218,33 +297,42 @@ def make_dimensions(data: dict[str, Any]) -> list[dict[str, Any]]:
     )
 
     growth_block = m.get("follower_growth_rate")
+    returning_value = number((m.get("returning_viewer_share") or {}).get("value"))
+    returning_block = m.get("returning_viewer_share")
+    returning_name = "回访观众占比"
+    returning_is_proxy = False
+    if returning_value is None:
+        fan_view_value = number((m.get("fan_view_share") or {}).get("value"))
+        if fan_view_value is not None:
+            returning_value = fan_view_value
+            returning_block = {"unit": "ratio"}
+            returning_name = "粉丝播放占比（回访代理）"
+            returning_is_proxy = True
     raw: dict[str, list[dict[str, Any]]] = {
         "content": [
-            component(
+            ratio_component(
                 "平均完播率",
-                ratio_score(number((m.get("avg_completion_rate") or {}).get("value")), m.get("avg_completion_rate")),
-                0.45,
                 number((m.get("avg_completion_rate") or {}).get("value")),
+                0.45,
                 "ratio",
                 m.get("avg_completion_rate"),
                 (m.get("avg_completion_rate") or {}).get("source", "账号数据"),
+                heuristic=lambda value: linear_target_score(value, 0.35),
+                rubric="观势台启发式：平均完播率 ≥35% 为100分",
             ),
-            component(
+            ratio_component(
                 "互动率",
-                ratio_score(number((m.get("engagement_rate") or {}).get("value")), m.get("engagement_rate")),
-                0.35,
                 number((m.get("engagement_rate") or {}).get("value")),
+                0.35,
                 "ratio",
                 m.get("engagement_rate"),
                 (m.get("engagement_rate") or {}).get("source", "账号数据"),
+                heuristic=lambda value: linear_target_score(value, 0.05),
+                rubric="观势台启发式：互动率 ≥5% 为100分",
             ),
             component(
                 "更新完成度",
-                (
-                    number(posts.get("peer_percentile"))
-                    if number(posts.get("peer_percentile")) is not None
-                    else target_score(posts_value, posts_target)
-                ),
+                posts_effective_score,
                 0.20,
                 posts_value,
                 "count",
@@ -253,23 +341,25 @@ def make_dimensions(data: dict[str, Any]) -> list[dict[str, Any]]:
             ),
         ],
         "growth": [
-            component(
+            ratio_component(
                 "粉丝增长率",
-                ratio_score(follower_rate, growth_block),
-                0.40,
                 follower_rate,
+                0.40,
                 "ratio",
                 growth_block,
                 "由账号期初与期末关注数计算",
+                heuristic=lambda value: linear_target_score(value, 0.05),
+                rubric="观势台启发式：粉丝增长率 ≥5% 为100分",
             ),
-            component(
+            ratio_component(
                 "主页关注转化",
-                ratio_score(follow_rate, follow_block),
-                0.35,
                 follow_rate,
+                0.35,
                 "ratio",
                 follow_block,
                 (follow_block or {}).get("source", "账号数据"),
+                heuristic=lambda value: linear_target_score(value, 0.06),
+                rubric="观势台启发式：主页关注转化 ≥6% 为100分",
             ),
             component(
                 "活跃粉丝占比",
@@ -282,90 +372,103 @@ def make_dimensions(data: dict[str, Any]) -> list[dict[str, Any]]:
             ),
         ],
         "traffic": [
-            component(
+            ratio_component(
                 "搜索流量占比",
-                ratio_score(number((m.get("search_traffic_share") or {}).get("value")), m.get("search_traffic_share")),
-                0.40,
                 number((m.get("search_traffic_share") or {}).get("value")),
+                0.40,
                 "ratio",
                 m.get("search_traffic_share"),
                 (m.get("search_traffic_share") or {}).get("source", "流量数据"),
+                heuristic=lambda value: linear_target_score(value, 0.15),
+                rubric="观势台启发式：搜索流量 ≥15% 为100分",
             ),
-            component(
-                "回访观众占比",
-                ratio_score(number((m.get("returning_viewer_share") or {}).get("value")), m.get("returning_viewer_share")),
+            ratio_component(
+                returning_name,
+                returning_value,
                 0.30,
-                number((m.get("returning_viewer_share") or {}).get("value")),
                 "ratio",
-                m.get("returning_viewer_share"),
+                returning_block,
                 (m.get("returning_viewer_share") or {}).get("source", "流量数据"),
+                heuristic=lambda value: linear_target_score(value, 0.25),
+                rubric=(
+                    "观势台代理规则：粉丝播放占比 ≥25% 为100分；不代表完整回访口径"
+                    if returning_is_proxy
+                    else "观势台启发式：回访观众 ≥25% 为100分"
+                ),
             ),
-            component(
+            ratio_component(
                 "推荐流量占比",
-                ratio_score(number((m.get("recommendation_share") or {}).get("value")), m.get("recommendation_share")),
-                0.30,
                 number((m.get("recommendation_share") or {}).get("value")),
+                0.30,
                 "ratio",
                 m.get("recommendation_share"),
                 (m.get("recommendation_share") or {}).get("source", "流量数据"),
+                heuristic=recommendation_balance_score,
+                rubric="观势台启发式：推荐流量 45%–72% 为健康区间，过度依赖会扣分",
             ),
         ],
         "audience": [
-            component(
+            ratio_component(
                 "核心兴趣占比",
-                ratio_score(number((a.get("core_interest_share") or {}).get("value")), a.get("core_interest_share")),
-                0.45,
                 number((a.get("core_interest_share") or {}).get("value")),
+                0.45,
                 "ratio",
                 a.get("core_interest_share"),
                 (a.get("core_interest_share") or {}).get("source", "受众数据"),
+                heuristic=lambda value: linear_target_score(value, 0.40),
+                rubric="观势台启发式：最高兴趣占比 ≥40% 为100分",
             ),
-            component(
+            ratio_component(
                 "意向匹配",
-                ratio_score(number((a.get("intent_fit_score") or {}).get("value")), a.get("intent_fit_score")),
-                0.35,
                 number((a.get("intent_fit_score") or {}).get("value")),
+                0.35,
                 "ratio",
                 a.get("intent_fit_score"),
                 (a.get("intent_fit_score") or {}).get("source", "受众与定位匹配评估"),
+                heuristic=lambda value: linear_target_score(value, 0.50),
+                rubric="观势台启发式：核心兴趣与账号定位关键词重合 ≥50% 为100分",
             ),
-            component(
+            ratio_component(
                 "核心年龄占比",
-                ratio_score(number((a.get("age_core_share") or {}).get("value")), a.get("age_core_share")),
-                0.20,
                 number((a.get("age_core_share") or {}).get("value")),
+                0.20,
                 "ratio",
                 a.get("age_core_share"),
                 (a.get("age_core_share") or {}).get("source", "受众数据"),
+                heuristic=lambda value: linear_target_score(value, 0.45),
+                rubric="观势台启发式：核心年龄占比 ≥45% 为100分",
             ),
         ],
         "positioning": [
-            component(
+            ratio_component(
                 "核心选题占比",
-                ratio_score(number((p.get("core_topic_share") or {}).get("value")), p.get("core_topic_share")),
-                0.35,
                 number((p.get("core_topic_share") or {}).get("value")),
+                0.35,
                 "ratio",
                 p.get("core_topic_share"),
                 (p.get("core_topic_share") or {}).get("source", "内容标签"),
+                heuristic=lambda value: linear_target_score(value, 0.50),
+                rubric="观势台启发式：近期作品标题聚焦度 ≥50% 为100分",
             ),
-            component(
+            ratio_component(
                 "简介清晰度",
-                ratio_score(number((p.get("bio_clarity_score") or {}).get("value")), p.get("bio_clarity_score")),
-                0.25,
                 number((p.get("bio_clarity_score") or {}).get("value")),
+                0.25,
                 "ratio",
                 p.get("bio_clarity_score"),
                 (p.get("bio_clarity_score") or {}).get("source", "主页评估"),
+                heuristic=lambda value: linear_target_score(value, 0.80),
+                rubric="观势台启发式：简介结构评分 ≥80% 为100分",
             ),
-            component(
+            ratio_component(
                 "行动路径清晰度",
-                ratio_score(number((p.get("offer_path_score") or {}).get("value")), p.get("offer_path_score")),
-                0.40,
                 number((p.get("offer_path_score") or {}).get("value")),
+                0.40,
                 "ratio",
                 p.get("offer_path_score"),
                 (p.get("offer_path_score") or {}).get("source", "主页与内容评估"),
+                heuristic=lambda value: linear_target_score(value, 0.80),
+                rubric="观势台启发式：行动入口准备度 ≥80% 为100分",
             ),
         ],
         "conversion": [
@@ -389,6 +492,41 @@ def make_dimensions(data: dict[str, Any]) -> list[dict[str, Any]]:
             ),
         ],
     }
+
+    if returning_is_proxy and len(raw["traffic"]) > 1:
+        raw["traffic"][1]["score_method"] = "heuristic_proxy"
+        raw["traffic"][1]["is_proxy"] = True
+        raw["traffic"][1]["reference"] = "观势台代理规则：粉丝播放占比 ≥25% 为100分；不是完整回访口径"
+
+    if conversion_value is None and lead_value is None:
+        proxy_parts: list[tuple[float, float]] = []
+        offer_value = number((p.get("offer_path_score") or {}).get("value"))
+        bio_value = number((p.get("bio_clarity_score") or {}).get("value"))
+        if offer_value is not None:
+            proxy_parts.append((offer_value, 0.60))
+        if bio_value is not None:
+            proxy_parts.append((bio_value, 0.40))
+        if proxy_parts:
+            total_proxy_weight = sum(weight for _, weight in proxy_parts)
+            proxy_value = sum(value * weight for value, weight in proxy_parts) / total_proxy_weight
+            proxy_score = linear_target_score(proxy_value, 0.80)
+            raw["conversion"].append(
+                {
+                    **component(
+                        "转化承接准备度（代理）",
+                        proxy_score,
+                        1.0,
+                        round(proxy_value, 4),
+                        "ratio",
+                        heuristic_block(
+                            "观势台代理规则：实际咨询/成交未提供，仅按简介与行动入口评估承接准备度",
+                            method="heuristic_proxy",
+                        ),
+                        "由定位清晰度与行动路径计算的启发式代理",
+                    ),
+                    "is_proxy": True,
+                }
+            )
 
     def append_raw_metric(dimension: str, name: str, key: str, unit: str) -> None:
         block = m.get(key) or {}
@@ -449,6 +587,56 @@ def make_dimensions(data: dict[str, Any]) -> list[dict[str, Any]]:
         components = raw[dim_id]
         score = weighted_average([(item["score"], item["weight"]) for item in components])
         status, status_label = status_for(score)
+        scored_components = [item for item in components if item["score"] is not None]
+        methods = {str(item.get("score_method") or "") for item in scored_components}
+        heuristic_components = [
+            item
+            for item in scored_components
+            if str(item.get("score_method") or "").startswith("heuristic")
+        ]
+        official_components = [item for item in scored_components if item not in heuristic_components]
+        if score is None:
+            score_method = "missing"
+            score_method_label = "数据缺失"
+        elif heuristic_components and official_components:
+            score_method = "hybrid_heuristic"
+            score_method_label = "平台指标＋启发式"
+            status_label = f"{status_label}·混合"
+        elif heuristic_components:
+            score_method = (
+                "heuristic_proxy"
+                if methods == {"heuristic_proxy"}
+                else "heuristic"
+            )
+            score_method_label = "代理评估" if score_method == "heuristic_proxy" else "启发式评分"
+            status_label = f"{status_label}·{'代理' if score_method == 'heuristic_proxy' else '启发式'}"
+        else:
+            score_method = "official_or_reference"
+            score_method_label = "平台／参考基准"
+        summary = dim_summary(dim_id, score, components)
+        if score is not None and heuristic_components:
+            if dim_id == "conversion" and any(item.get("is_proxy") for item in heuristic_components):
+                summary = "实际咨询/成交数据未提供；当前分数只衡量转化承接准备度，不代表真实转化率。"
+            elif dim_id == "audience":
+                summary = (
+                    "受众结构较集中，且与账号定位关键词有一定重合；仍应结合真实粉丝画像验证。"
+                    if score >= 70
+                    else "受众结构与账号定位关键词重合不足，需要确认是否吸引到了目标人群。"
+                )
+            elif dim_id == "traffic":
+                summary = (
+                    "多渠道分流较健康，推荐依赖度处于可控区间。"
+                    if score >= 70
+                    else "流量渠道较集中或搜索占比偏低，需要补第二条稳定入口。"
+                )
+            elif dim_id == "positioning":
+                summary = (
+                    "简介、选题与行动入口的规则评估较清晰，建议继续用同一口径复查。"
+                    if score >= 70
+                    else "简介表达、选题聚焦或行动入口还有缺口，先把一个服务对象和下一步讲清楚。"
+                )
+            else:
+                summary = f"{summary} 本维度使用观势台启发式规则评分。"
         dimensions.append(
             {
                 "id": dim_id,
@@ -458,7 +646,9 @@ def make_dimensions(data: dict[str, Any]) -> list[dict[str, Any]]:
                 "raw_score": None if score is None else round(score, 1),
                 "status": status,
                 "status_label": status_label,
-                "summary": dim_summary(dim_id, score, components),
+                "score_method": score_method,
+                "score_method_label": score_method_label,
+                "summary": summary,
                 "components": components,
             }
         )
@@ -538,11 +728,30 @@ def issue_copy(dim: dict[str, Any]) -> dict[str, str]:
                 "decision": "先重做开场与叙事节奏，再谈放大流量",
                 "because": "完播、互动和投稿三项偏弱，当前内容还没有形成有效留存。",
             }
+    if dim.get("score_method") in {"heuristic", "heuristic_proxy", "hybrid_heuristic"}:
+        if dim["id"] == "conversion":
+            copies["conversion"] = {
+                "title": "转化承接准备度需要补齐",
+                "decision": "把主页简介、置顶内容和近期作品的下一步统一起来",
+                "because": "当前未拿到实际咨询与成交数据，本项只评估承接准备度，不代表真实转化率。",
+            }
+        elif dim["id"] == "audience":
+            copies["audience"] = {
+                "title": "受众结构已有，仍需和账号定位核对",
+                "decision": "对照核心年龄、兴趣与账号服务，确认是不是想服务的人",
+                "because": "受众分布来自近期作品观众分析；它是可用的启发式依据，不是账号粉丝画像。",
+            }
+        elif dim["id"] == "positioning":
+            copies["positioning"] = {
+                "title": "定位表达可以更聚焦",
+                "decision": "让简介、选题和行动入口围绕同一个服务对象与下一步",
+                "because": "当前依据来自简介、作品标题和行动词规则，属于启发式评估。",
+            }
     copy = copies[dim["id"]]
     evidence = "本维度数据不足"
     if weakest:
         evidence = f"{weakest['name']} {weakest['display']}"
-        if weakest["reference"].startswith("参考"):
+        if weakest["reference"] and weakest["reference"] != "未提供参考":
             evidence += f"，{weakest['reference']}"
     return {
         "id": dim["id"],
@@ -843,9 +1052,22 @@ def default_narrative_copy(
         ]
     else:
         executive_summary = f"综合得分 {total} 分。可评分维度为：{scores_text}。{primary_because}"
+        heuristic_names = [
+            item["name"]
+            for item in scored
+            if str(item.get("score_method") or "").startswith("heuristic")
+        ]
+        if heuristic_names:
+            executive_summary += (
+                f"其中{'、'.join(heuristic_names)}使用观势台启发式评分，不代表抖音官方百分位或行业基准。"
+            )
         watchouts = [
             f"先处理{weakest['name']}，每次只改一个环节并保留来源。",
-            "下一周期用同一口径复查，确认变化来自本次调整。",
+            (
+                "启发式评分只用于统一比较和行动排序，下一周期仍要用同一口径复查。"
+                if heuristic_names
+                else "下一周期用同一口径复查，确认变化来自本次调整。"
+            ),
             quality.get("detail", "请核对数据来源与统计周期。"),
         ]
 
@@ -872,7 +1094,13 @@ def build_report(
         if available_weight >= 0.5
         else None
     )
-    partial = len(scored) != len(dimensions)
+    heuristic_dimensions = [
+        item["name"]
+        for item in dimensions
+        if str(item.get("score_method") or "").startswith("heuristic")
+    ]
+    partial = len(scored) != len(dimensions) or bool(heuristic_dimensions)
+    include_heuristic = bool(heuristic_dimensions)
 
     previous = number(account.get("previous_score"))
     delta = round(total - previous, 1) if total is not None and previous is not None else None
@@ -1016,11 +1244,27 @@ def build_report(
             "sources": sources,
             "benchmark": (data.get("audience") or {}).get("benchmark", {}),
             "partial": partial,
+            "scored_dimensions": len(scored),
+            "total_dimensions": len(dimensions),
+            "heuristic_dimensions": heuristic_dimensions,
+            "scoring_note": (
+                "总分包含观势台启发式评分："
+                + "、".join(heuristic_dimensions)
+                + "；启发式评分不代表抖音官方百分位或行业基准。"
+                if heuristic_dimensions
+                else "各维度使用平台百分位、明确参考基准或目标值计算。"
+            ),
             "partial_note": (
                 f"当前只有 {available_weight:.0%} 的评分权重具备可比较数据，暂不生成综合评分；缺失项不会按零处理。"
                 if partial and total is None and scored
                 else "关键数据不足，暂不生成综合评分；缺失项不会按零处理。"
                 if partial and total is None
+                else (
+                    "总分包含观势台启发式评分（"
+                    + "、".join(heuristic_dimensions)
+                    + "）；启发式不代表平台官方或行业基准。"
+                )
+                if partial and include_heuristic
                 else "部分维度缺少数据，总分按可用权重计算。"
                 if partial
                 else "六个维度均具备评分所需数据。"
@@ -1034,6 +1278,8 @@ def build_report(
             "grade": grade,
             "max": 100,
             "partial": partial,
+            "includes_heuristic": include_heuristic,
+            "scored_dimensions": len(scored),
         },
         "headline": narrative["headline"],
         "executive_summary": narrative["executive_summary"],

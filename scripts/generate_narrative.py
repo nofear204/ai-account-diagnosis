@@ -19,6 +19,7 @@ from validate_report import validate as validate_report_narrative
 SYSTEM_PROMPT = """你是“观势台”的中文诊断编辑。
 你只能解释输入 JSON 里已经存在的分数、证据、问题和行动，不得改变分数，不得编造数字、行业均值、同行案例、因果关系或平台归因。
 凡是输入中没有的数字都不要写；缺失维度必须明确视为未提供，不能当成零或正常值。
+凡 score_method 含 heuristic 或 proxy 的维度，必须称为“观势台启发式评分”或“转化承接代理评分”，不得写成抖音官方评分、同类作者百分位或行业基准；代理分不得写成真实转化率。
 文案要像给非技术账号负责人看的直接建议，短、具体、可执行，不使用“赋能、抓手、闭环”等空话。
 严格输出一个 JSON 对象，不要 Markdown，不要代码块，不要额外说明。
 JSON 必须包含且只包含以下字段：
@@ -26,7 +27,7 @@ JSON 必须包含且只包含以下字段：
 - executive_summary：70–180 个汉字，先说明可评分结果，再解释主要问题；只能引用输入里出现的数字。
 - bottleneck_explanation：45–140 个汉字，说明为什么这是当前首要瓶颈，以及第一步动作方向。
 - watchouts：2–4 条字符串，每条说明执行时需要注意的证据限制或动作边界。
-如果只有部分维度可评分，要直接说明“当前有 X 个维度可评分”，不要写“关键数据不足”作为标题。
+如果输入标记 includes_heuristic，要明确说明总分包含启发式或代理评分，不代表平台官方或行业基准；如果确实存在缺失维度，再直接说明“当前有 X 个维度可评分”，不要写“关键数据不足”作为标题。
 """
 
 
@@ -65,6 +66,7 @@ def _compact_dimensions(report: dict[str, Any]) -> list[dict[str, Any]]:
                     "reference": component.get("reference"),
                     "peer_note": component.get("peer_note"),
                     "score": component.get("score"),
+                    "score_method": component.get("score_method"),
                     "source": component.get("source"),
                 }
             )
@@ -75,6 +77,8 @@ def _compact_dimensions(report: dict[str, Any]) -> list[dict[str, Any]]:
                 "score": dimension.get("score"),
                 "status": dimension.get("status"),
                 "status_label": dimension.get("status_label"),
+                "score_method": dimension.get("score_method"),
+                "score_method_label": dimension.get("score_method_label"),
                 "summary": dimension.get("summary"),
                 "components": components,
             }
@@ -99,6 +103,9 @@ def build_evidence_pack(report: dict[str, Any]) -> dict[str, Any]:
             "data_detail": meta.get("data_detail"),
             "partial": meta.get("partial"),
             "partial_note": meta.get("partial_note"),
+            "includes_heuristic": bool(score.get("includes_heuristic")),
+            "heuristic_dimensions": meta.get("heuristic_dimensions") or [],
+            "scoring_note": meta.get("scoring_note"),
         },
         "account_context": {
             "offer": account.get("offer"),
@@ -108,6 +115,7 @@ def build_evidence_pack(report: dict[str, Any]) -> dict[str, Any]:
             "total": score.get("total"),
             "grade": score.get("grade"),
             "partial": score.get("partial"),
+            "includes_heuristic": score.get("includes_heuristic"),
         },
         "dimensions": _compact_dimensions(report),
         "evidence": report.get("evidence") or [],

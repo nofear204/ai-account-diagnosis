@@ -607,6 +607,94 @@ def extract_identity(home_text: str) -> tuple[str, str]:
     return candidates[0], handle
 
 
+def title_bigrams(title: str) -> set[str]:
+    cleaned = re.sub(r"[^\u4e00-\u9fffA-Za-z0-9]+", "", title.lower())
+    return {cleaned[index : index + 2] for index in range(max(0, len(cleaned) - 1))}
+
+
+def content_focus_ratio(works: list[dict[str, Any]]) -> float | None:
+    sets = [title_bigrams(str(work.get("title") or "")) for work in works]
+    sets = [item for item in sets if len(item) >= 2]
+    if len(sets) < 2:
+        return None
+    best_similarities = []
+    for index, current in enumerate(sets):
+        best = 0.0
+        for other_index, other in enumerate(sets):
+            if index == other_index:
+                continue
+            union = current | other
+            if not union:
+                continue
+            best = max(best, len(current & other) / len(union))
+        best_similarities.append(best)
+    return round(sum(best_similarities) / len(best_similarities), 4) if best_similarities else None
+
+
+def action_path_signal(text: str) -> bool:
+    return bool(
+        re.search(
+            r"(私信|咨询|报名|联系|主页|评论|扫码|领取|添加|微信|电话|预约|体验|购买|课程|训练营|开课|合作)",
+            text,
+        )
+    )
+
+
+def bio_clarity_ratio(bio: str, industry: str, offer: str, goal: str, keyword: str) -> float:
+    bio = bio.strip()
+    if not bio or "这个人很懒" in bio:
+        return 0.0
+    score = 0.20
+    if len(bio) >= 18:
+        score += 0.20
+    context = " ".join(
+        value
+        for value in (industry, offer, goal, keyword)
+        if value and value not in {"未填写", "未指定行业"}
+    ).lower()
+    terms = {
+        token.lower()
+        for token in re.findall(r"[A-Za-z0-9]{2,}|[\u4e00-\u9fff]{2,}", context)
+    }
+    if any(term and term in bio.lower() for term in terms):
+        score += 0.20
+    if action_path_signal(bio):
+        score += 0.20
+    if re.search(r"(\d|官方|认证|导师|老师|团队|机构|案例|经验|企业|个人|课程|训练营)", bio):
+        score += 0.20
+    return round(min(1.0, score), 4)
+
+
+def offer_path_ratio(
+    bio: str,
+    titles: list[str],
+    offer: str,
+    goal: str,
+    keyword: str,
+) -> float:
+    bio = bio.strip()
+    title_text = " ".join(titles)
+    if not bio and not title_text:
+        return 0.0
+    score = 0.0
+    if action_path_signal(bio):
+        score += 0.35
+    if action_path_signal(title_text):
+        score += 0.25
+    signal_pattern = re.compile(
+        r"(私信|咨询|报名|联系|主页|评论|扫码|领取|添加|微信|预约|训练营|开课|课程)",
+        re.I,
+    )
+    signaled_titles = sum(1 for title in titles if signal_pattern.search(str(title)))
+    if signaled_titles >= 2:
+        score += 0.20
+    if offer.strip() and offer.strip() not in {"未填写"}:
+        score += 0.20
+    elif goal.strip() and goal.strip() not in {"未填写"} and keyword and keyword in (bio + title_text):
+        score += 0.20
+    return round(min(1.0, score), 4)
+
+
 def build_account(
     home: dict[str, Any],
     overview: dict[str, Any],
@@ -735,6 +823,61 @@ def build_account(
                 if parsed:
                     period_metrics[label] = parsed
                 break
+
+    overview_highlights = content_highlights(overview_text)
+    focus_inputs = (
+        works
+        if len(works) >= 2
+        else [{"title": item.get("title")} for item in overview_highlights]
+    )
+    focus_value = content_focus_ratio(focus_inputs)
+    bio_clarity = bio_clarity_ratio(bio, industry, offer, goal, keyword)
+    action_titles = [str(work.get("title") or "") for work in works]
+    if not action_titles:
+        action_titles = [str(item.get("title") or "") for item in overview_highlights]
+    offer_path = offer_path_ratio(bio, action_titles, offer, goal, keyword)
+    positioning = {
+        "bio_clarity_score": {
+            "value": bio_clarity,
+            "unit": "ratio",
+            "source": "由账号简介结构、内容定位与行动词计算（观势台启发式）",
+            "method": "heuristic",
+        },
+        "offer_path_score": {
+            "value": offer_path,
+            "unit": "ratio",
+            "source": "由主页简介与近期作品行动入口计算（观势台启发式）",
+            "method": "heuristic",
+        },
+        "core_topics": [
+            item.get("topic")
+            for item in overview_highlights
+            if item.get("topic") and item.get("topic") != "未自动分类"
+        ],
+    }
+    if focus_value is not None:
+        positioning["core_topic_share"] = {
+            "value": focus_value,
+            "unit": "ratio",
+            "source": "由近期作品标题字符重合度计算（观势台启发式）",
+            "method": "heuristic",
+        }
+    audience_intent_match = None
+    if interests:
+        context_text = " ".join(
+            [bio, industry, offer, goal, keyword, *action_titles]
+        ).lower()
+        audience_intent_match = round(
+            min(
+                1.0,
+                sum(
+                    item["share"]
+                    for item in interests
+                    if item["label"].lower() in context_text
+                ),
+            ),
+            4,
+        )
 
     if views_current is None:
         views_current = detailed_views
@@ -938,7 +1081,7 @@ def build_account(
                 "source": traffic_source_name,
             },
         },
-        "positioning": {},
+        "positioning": positioning,
         "traffic": {
             "sources": [
                 {
@@ -983,6 +1126,18 @@ def build_account(
                 if core_age
                 else {}
             ),
+            **(
+                {
+                    "intent_fit_score": {
+                        "value": audience_intent_match,
+                        "unit": "ratio",
+                        "source": "由核心兴趣与账号简介/服务/近期标题关键词重合度计算（观势台启发式）",
+                        "method": "heuristic",
+                    }
+                }
+                if audience_intent_match is not None
+                else {}
+            ),
             "ages": ages,
             "interests": interests,
             "genders": genders,
@@ -1006,7 +1161,7 @@ def build_account(
             "sampled_works": len(works),
         },
         "trend": trend,
-        "content_highlights": merge_content_highlights(content_highlights(overview_text), works),
+        "content_highlights": merge_content_highlights(overview_highlights, works),
         "work_analyses": works,
         "capture_summary": {
             "account_sections": len(account_sections),

@@ -21,6 +21,19 @@ For a rate with a comparison cohort, the benchmark maps to 80 points and the top
 
 When an official dashboard directly reports a peer percentile, use that `0..100` value as the component score and retain the platform’s original wording in `peer_note`. Do not convert a percentile into an invented raw benchmark.
 
+## Heuristic fallback
+
+When a real, owner-authorized value exists but no peer percentile or benchmark was supplied, the deterministic scorer may use a clearly labelled 观势台 heuristic. A heuristic never replaces an available official percentile or reference benchmark. Each heuristic component stores `score_method` and an explicit rubric in `reference`; dimensions describe whether they are official/reference, heuristic, hybrid, or proxy.
+
+Current heuristic targets:
+
+- Search traffic: 15% = 100; returning/fan-playback proxy: 25% = 100; recommendation traffic: 45%–72% healthy, with a penalty above 72% for channel dependence.
+- Audience: highest interest share 40% = 100, largest age share 45% = 100, and interest-to-positioning keyword overlap 50% = 100.
+- Positioning: title focus 50% = 100; bio clarity and offer-path rubrics 80% = 100.
+- Conversion proxy: when actual consultation/lead data is absent, score `60% offer-path + 40% bio-clarity` as “转化承接准备度（代理）”. The dimension is labelled 代理, the report says it is not a real conversion rate, and real-conversion action templates stay disabled.
+
+Heuristic scores make no claim to be Douyin percentiles or industry benchmarks. Any report or total containing them sets `includes_heuristic`, retains a visible scoring note, and uses wording that distinguishes heuristic dimensions from official/reference scoring.
+
 Status bands:
 
 - 80–100: 领先
