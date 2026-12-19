@@ -31,6 +31,7 @@ def main() -> int:
     for filename in (
         "index.html",
         "particle-stage.html",
+        "galaxy-demo.html",
         "styles.css",
         "app.js",
         "favicon.svg",

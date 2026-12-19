@@ -881,13 +881,13 @@
       measureHelix();
 
       // ---------- advance to the next screen ----------
-      // `next` names the page that follows this stage (default: the full report). `demo=1` marks a
+      // `next` names the page that follows this stage (default: the planet overview). `demo=1` marks a
       // scripted demo chain and is passed on, so the next page can offer a replay control.
       const params = new URLSearchParams(location.search);
       const here = location.pathname.substring(0, location.pathname.lastIndexOf("/") + 1);
       const nextPage = (() => {
-        const url = new URL(params.get("next") || "index.html?reveal=1", location.href);
-        if (url.origin !== location.origin) return "index.html?reveal=1";   // same-origin pages only
+        const url = new URL(params.get("next") || "galaxy-demo.html", location.href);
+        if (url.origin !== location.origin) return "galaxy-demo.html";   // same-origin pages only
         if (params.get("demo") === "1") url.searchParams.set("demo", "1");
         return (url.pathname.startsWith(here) ? url.pathname.substring(here.length) : url.pathname) + url.search;
       })();

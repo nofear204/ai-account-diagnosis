@@ -407,7 +407,7 @@ def main() -> int:
             "daily_rows": len(diagnosis.get("daily_trend") or []),
             "daily_source": export_source,
             "report": str(out / "report" / "index.html"),
-            "stage_url": f"{server.url}report/index.html?reveal=1",
+            "stage_url": f"{server.url}report/galaxy-demo.html",
         }
         print(json.dumps(summary, ensure_ascii=False), flush=True)
         if args.serve_after_complete > 0:
