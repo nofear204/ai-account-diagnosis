@@ -390,6 +390,60 @@ def make_dimensions(data: dict[str, Any]) -> list[dict[str, Any]]:
         ],
     }
 
+    def append_raw_metric(dimension: str, name: str, key: str, unit: str) -> None:
+        block = m.get(key) or {}
+        value = number(block.get("value"))
+        if value is None:
+            return
+        raw[dimension].append(
+            component(
+                name,
+                None,
+                0.0,
+                value,
+                unit,
+                None,
+                block.get("source", "号主授权后台"),
+            )
+        )
+
+    for name, key, unit in (
+        ("5秒完播率", "five_second_completion_rate", "ratio"),
+        ("2秒跳出率", "two_second_bounce_rate", "ratio"),
+        ("封面点击率", "cover_click_rate", "ratio"),
+        ("平均播放时长（秒）", "average_watch_seconds", "seconds"),
+    ):
+        append_raw_metric("content", name, key, unit)
+    for name, key, unit in (
+        ("吸粉量", "followers_gained", "count"),
+        ("脱粉量", "followers_lost", "count"),
+        ("回访粉丝量", "returning_followers", "count"),
+        ("粉丝播放占比", "fan_view_share", "ratio"),
+    ):
+        append_raw_metric("growth", name, key, unit)
+
+    scored_traffic_names = {"搜索流量占比", "回访观众占比", "推荐流量占比"}
+    traffic_note_source = (data.get("traffic") or {}).get("note") or "号主授权后台流量来源"
+    for item in (data.get("traffic") or {}).get("sources", []):
+        label = str(item.get("label") or "").strip()
+        share = number(item.get("share"))
+        if not label or share is None:
+            continue
+        display_name = f"{label}占比"
+        if display_name in scored_traffic_names:
+            continue
+        raw["traffic"].append(
+            component(
+                display_name,
+                None,
+                0.0,
+                share,
+                "ratio",
+                None,
+                traffic_note_source,
+            )
+        )
+
     dimensions: list[dict[str, Any]] = []
     for dim_id, name, weight in DIMENSIONS:
         components = raw[dim_id]
@@ -1000,6 +1054,8 @@ def build_report(
         "trend": deepcopy(data.get("trend") or []),
         "daily_trend": deepcopy(data.get("daily_trend") or []),
         "content_highlights": deepcopy(data.get("content_highlights") or []),
+        "work_analyses": deepcopy(data.get("work_analyses") or []),
+        "capture_summary": deepcopy(data.get("capture_summary") or {}),
         "benchmarks": benchmarks,
         "benchmark_label": "合成参考基准" if quality.get("mode") == "synthetic_demo" else "参考数据",
         "actions": build_actions(data, ranked),

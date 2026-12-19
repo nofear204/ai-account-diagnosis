@@ -1084,7 +1084,21 @@
     const audience = report.audience || {};
     const ages = (audience.ages || []).filter((item) => numberValue(item.share) !== null);
     const interests = audience.interests || [];
-    const intents = audience.intents || [];
+    const declaredIntents = audience.intents || [];
+    const regions = (audience.regions || []).filter((item) => numberValue(item.share) !== null);
+    const genders = (audience.genders || []).filter((item) => numberValue(item.share) !== null);
+    const intents = declaredIntents.length
+      ? declaredIntents
+      : [
+          ...regions.slice(0, 6),
+          ...genders.map((item) => ({ label: `性别 · ${item.label}`, share: item.share }))
+        ];
+    const contextHeading = $("#audienceContextHeading");
+    if (contextHeading) {
+      contextHeading.textContent = declaredIntents.length
+        ? "观众意向"
+        : (regions.length || genders.length ? "地域与性别" : "观众意向");
+    }
     if (!ages.length && !interests.length && !intents.length) {
       const layout = $(".audience-layout");
       clear(layout);

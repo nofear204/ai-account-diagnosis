@@ -75,6 +75,7 @@ def save_snapshot(
     requested_url: str,
     snapshot: dict[str, Any],
     flow_name: str,
+    extra: dict[str, Any] | None = None,
 ) -> None:
     url = str(snapshot.get("url") or "")
     validate_url("douyin", url)
@@ -89,6 +90,8 @@ def save_snapshot(
         "challenge_marker_found": False,
         "visible_text": snapshot.get("visible_text") or "",
         "tables": snapshot.get("tables") or [],
+        "controls": snapshot.get("controls") or [],
+        "charts": snapshot.get("charts") or [],
         "handling": {
             "cookies_exported": False,
             "internal_api_called": False,
@@ -97,11 +100,412 @@ def save_snapshot(
             "page_role": flow_name,
         },
     }
+    if extra:
+        for key in ("scope", "work_id", "work_title", "trigger", "parent_url"):
+            if key in extra:
+                record[key] = extra[key]
+        record["handling"].update({key: value for key, value in extra.items() if key not in record})
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8", newline="\n") as handle:
         json.dump(record, handle, ensure_ascii=False, indent=2)
         handle.write("\n")
     print(f"[auto] saved {flow_name}: {path}", flush=True)
+
+
+def _capture_section(
+    tab: Any,
+    path: Path,
+    requested_url: str,
+    flow_name: str,
+    extra: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Capture one visible official page after expanding only non-navigating detail controls."""
+    scroll_visible_containers(tab)
+    expand_visible_details(tab)
+    scroll_visible_containers(tab)
+    url, snapshot = current_state(tab)
+    if not snapshot:
+        raise RuntimeError(f"could not read the visible page for {flow_name}")
+    validate_url("douyin", str(snapshot.get("url") or url))
+    text = str(snapshot.get("visible_text") or "")
+    if ACCESS_MARKERS.search(text):
+        raise RuntimeError("verification or access-warning marker found while expanding dashboard sections")
+    save_snapshot(path, requested_url, snapshot, flow_name, extra=extra)
+    return snapshot
+
+
+def scroll_visible_containers(tab: Any) -> None:
+    """Scroll the page and its visible scroll panes so lazy-loaded charts and tables enter the DOM."""
+    try:
+        tab.run_js(
+            r"""
+return (() => {
+  const visible = (el) => {
+    const rect = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return rect.width > 0 && rect.height > 0 && style.display !== 'none' && style.visibility !== 'hidden';
+  };
+  const panes = Array.from(document.querySelectorAll('*')).filter((el) =>
+    visible(el) && el.scrollHeight > el.clientHeight + 48 && el.clientHeight > 120
+  ).sort((a, b) => b.scrollHeight - a.scrollHeight).slice(0, 8);
+  for (const pane of panes) pane.scrollTop = pane.scrollHeight;
+  window.scrollTo(0, document.documentElement.scrollHeight);
+  return panes.length;
+})();
+"""
+        )
+    except Exception:
+        pass
+    time.sleep(0.55)
+    try:
+        tab.run_js(
+            r"""
+return (() => {
+  const panes = Array.from(document.querySelectorAll('*')).filter((el) =>
+    el.scrollHeight > el.clientHeight + 48 && el.clientHeight > 120
+  ).sort((a, b) => b.scrollHeight - a.scrollHeight).slice(0, 8);
+  window.scrollTo(0, 0);
+  return panes.length;
+})();
+"""
+        )
+    except Exception:
+        pass
+    time.sleep(0.2)
+
+
+def expand_visible_details(tab: Any) -> list[str]:
+    """Click only safe in-page expand controls; never credential, export, navigation, or destructive controls."""
+    try:
+        result = tab.run_js(
+            r"""
+return (() => {
+  const clean = (value) => (value || '').replace(/\s+/g, ' ').trim();
+  const allowed = /^(展开更多|展开全部|查看更多|查看全部|查看详情|展开)$/;
+  const clicked = [];
+  const nodes = Array.from(document.querySelectorAll('button,[role="button"],div,span,a'));
+  for (const el of nodes) {
+    const rect = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    if (rect.width <= 0 || rect.height <= 0 || style.display === 'none' || style.visibility === 'hidden') continue;
+    if (el.disabled || el.getAttribute('aria-expanded') === 'true') continue;
+    const text = clean(el.innerText || el.textContent || '');
+    if (!allowed.test(text) || /更多作品|查看分析|导出|下载|删除|登录|授权|提交/.test(text)) continue;
+    const hasSameChild = Array.from(el.children).some((child) => clean(child.innerText || child.textContent || '') === text);
+    if (hasSameChild) continue;
+    el.click();
+    clicked.push(text);
+    if (clicked.length >= 8) break;
+  }
+  return clicked;
+})();
+"""
+        )
+    except Exception:
+        return []
+    return result if isinstance(result, list) else []
+
+
+def _click_exact(tab: Any, text: str, role: str = "", click_all: bool = False) -> bool:
+    try:
+        result = tab.run_js(
+            r"""
+const wanted = arguments[0];
+const role = arguments[1] || '';
+const clickAll = Boolean(arguments[2]);
+const clean = (value) => (value || '').replace(/\s+/g, ' ').trim();
+const selector = role ? `[role="${role}"]` : 'button,[role="tab"],a,[role="button"],[role="link"]';
+const nodes = Array.from(document.querySelectorAll(selector)).filter((el) => {
+  const rect = el.getBoundingClientRect();
+  const style = getComputedStyle(el);
+  return rect.width > 0 && rect.height > 0 && style.display !== 'none' && style.visibility !== 'hidden'
+    && !el.disabled && clean(el.innerText || el.textContent || '') === wanted;
+});
+if (!nodes.length) return false;
+if (clickAll) nodes.forEach((el) => el.click());
+else nodes[0].click();
+return true;
+""",
+            text,
+            role,
+            click_all,
+        )
+    except Exception:
+        return False
+    return bool(result)
+
+
+def _click_period(tab: Any, text: str) -> bool:
+    """Click visible period controls, including tab-like DIVs used by the official dashboard."""
+    try:
+        result = tab.run_js(
+            r"""
+const wanted = arguments[0];
+const clean = (value) => (value || '').replace(/\s+/g, ' ').trim();
+const nodes = Array.from(document.querySelectorAll('div,span,button,[role="tab"]')).filter((el) => {
+  const rect = el.getBoundingClientRect();
+  const style = getComputedStyle(el);
+  return clean(el.innerText || el.textContent || '') === wanted
+    && rect.width > 0 && rect.height > 0 && style.display !== 'none' && style.visibility !== 'hidden';
+});
+if (!nodes.length) return false;
+nodes.forEach((el) => {
+  if (el.children.length === 0 || el.getAttribute('role') === 'tab' || el.tagName === 'BUTTON') el.click();
+});
+return true;
+""",
+            text,
+        )
+    except Exception:
+        return False
+    return bool(result)
+
+
+def _click_work_title(tab: Any, index: int) -> str | None:
+    try:
+        result = tab.run_js(
+            r"""
+const index = Number(arguments[0]);
+const clean = (value) => (value || '').replace(/\s+/g, ' ').trim();
+const nodes = Array.from(document.querySelectorAll('[class*="creator-work-card__title"]')).filter((el) => {
+  const rect = el.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0 && !el.disabled;
+});
+if (!nodes[index]) return null;
+const title = clean(nodes[index].innerText || nodes[index].textContent || '');
+nodes[index].click();
+return title;
+""",
+            int(index),
+        )
+    except Exception:
+        return None
+    return str(result).strip() if result else None
+
+
+def _work_card_count(tab: Any) -> int:
+    try:
+        value = tab.run_js(
+            r"""
+return Array.from(document.querySelectorAll('[class*="creator-work-card__title"]')).filter((el) => {
+  const rect = el.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0;
+}).length;
+"""
+        )
+        return int(value or 0)
+    except Exception:
+        return 0
+
+
+def _overview_ready(url: str, snapshot: dict[str, Any] | None) -> bool:
+    text = str((snapshot or {}).get("visible_text") or "")
+    return (
+        "/data-center/operation" in url
+        and is_logged_in(url, snapshot)
+        and "数据总览" in text
+        and "统计周期" in text
+        and "总粉丝量" in text
+        and "平均播放时长" in text
+    )
+
+
+def collect_supplemental_evidence(
+    browser: Any,
+    tab: Any,
+    raw_dir: Path,
+    timeout: int,
+    max_work_details: int = 12,
+    status_file: Path | None = None,
+) -> int:
+    """Read every reachable visible account module and recent work-analysis tab.
+
+    The walk stays inside the owner-authorized creator center. It only clicks visible
+    tabs, safe expand controls, and work titles; it never calls internal APIs, exports
+    cookies, changes permissions, publishes, deletes, or sends messages.
+    """
+    raw_dir = raw_dir.expanduser().resolve()
+    sections_dir = raw_dir / "sections"
+    sections_dir.mkdir(parents=True, exist_ok=True)
+    captured = 0
+
+    url, snapshot = current_state(tab)
+    if not _overview_ready(url, snapshot):
+        tab.get(OVERVIEW_URL)
+        wait_for_page(
+            tab,
+            "data overview before expanding details",
+            min(timeout, 90),
+            _overview_ready,
+        )
+
+    update_status(
+        status_file,
+        "scanning",
+        69,
+        "正在展开完整后台数据",
+        "逐个打开后台可见模块并读取时间范围、流量与观众分析。",
+        1,
+    )
+    _capture_section(
+        tab,
+        sections_dir / "account_overview_expanded.json",
+        OVERVIEW_URL,
+        "account_overview_expanded",
+        {"scope": "account", "trigger": "展开可见详情"},
+    )
+    captured += 1
+
+    for label, slug in (
+        ("近30天", "account_30d"),
+        ("昨天", "account_yesterday"),
+        ("近7天", "account_7d"),
+    ):
+        if _click_period(tab, label):
+            time.sleep(1.1)
+            _capture_section(
+                tab,
+                sections_dir / f"{slug}.json",
+                OVERVIEW_URL,
+                slug,
+                {"scope": "account", "trigger": label},
+            )
+            captured += 1
+
+    _, before_profile = current_state(tab)
+    before_profile_text = str((before_profile or {}).get("visible_text") or "")
+    if "可查看粉丝画像" not in before_profile_text and _click_period(tab, "粉丝画像"):
+        time.sleep(1.6)
+        profile_url, profile_snapshot = current_state(tab)
+        profile_text = str((profile_snapshot or {}).get("visible_text") or "")
+        if any(marker in profile_text for marker in ("性别分布", "年龄分布", "地域分布", "受众兴趣")):
+            _capture_section(
+                tab,
+                sections_dir / "account_fan_profile.json",
+                OVERVIEW_URL,
+                "account_fan_profile",
+                {"scope": "account", "trigger": "粉丝画像"},
+            )
+            captured += 1
+            tab.get(OVERVIEW_URL)
+            wait_for_page(
+                tab,
+                "data overview after fan profile",
+                min(timeout, 90),
+                _overview_ready,
+            )
+            scroll_visible_containers(tab)
+
+    if _click_exact(tab, "直播", role="tab"):
+        time.sleep(1.3)
+        _capture_section(
+            tab,
+            sections_dir / "account_live.json",
+            OVERVIEW_URL,
+            "account_live",
+            {"scope": "account", "trigger": "直播数据"},
+        )
+        captured += 1
+        _click_exact(tab, "投稿", role="tab")
+        time.sleep(0.8)
+
+    if not _click_exact(tab, "更多作品"):
+        return captured
+
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        if "/content/manage" in str(tab.url or ""):
+            break
+        time.sleep(0.4)
+    time.sleep(1.2)
+    scroll_visible_containers(tab)
+    list_snapshot = _capture_section(
+        tab,
+        sections_dir / "content_list.json",
+        str(tab.url or ""),
+        "content_list",
+        {"scope": "account", "trigger": "更多作品"},
+    )
+    captured += 1
+    list_url = str(list_snapshot.get("url") or tab.url or "")
+    cards = _work_card_count(tab)
+    limit = max(0, min(cards, int(max_work_details)))
+    if not limit:
+        return captured
+
+    for index in range(limit):
+        tabs_before = {item.tab_id for item in browser.get_tabs()}
+        title = _click_work_title(tab, index)
+        if not title:
+            continue
+        detail = None
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline and detail is None:
+            for candidate in browser.get_tabs():
+                if candidate.tab_id not in tabs_before:
+                    detail = candidate
+                    break
+            if detail is None:
+                time.sleep(0.4)
+        if detail is None:
+            continue
+        try:
+            ready_deadline = time.monotonic() + 10
+            while time.monotonic() < ready_deadline:
+                _, detail_snapshot = current_state(detail)
+                detail_text = str((detail_snapshot or {}).get("visible_text") or "")
+                if "流量分析" in detail_text and "观众分析" in detail_text:
+                    break
+                time.sleep(0.45)
+            detail_url = str(detail.url or "")
+            id_match = re.search(r"/(?:work-detail)/([A-Za-z0-9_-]+)", detail_url)
+            work_id = id_match.group(1) if id_match else f"work-{index + 1:02d}"
+            base_extra = {
+                "scope": "work",
+                "work_id": work_id,
+                "work_title": title,
+                "parent_url": list_url,
+            }
+            _capture_section(
+                detail,
+                sections_dir / f"work_{index + 1:02d}_overview.json",
+                detail_url,
+                "work_detail_overview",
+                {**base_extra, "trigger": "总览"},
+            )
+            captured += 1
+
+            for tab_name, slug in (
+                ("流量分析", "traffic"),
+                ("观众分析", "audience"),
+                ("评论热词", "comments"),
+            ):
+                if not _click_exact(detail, tab_name, role="tab"):
+                    continue
+                time.sleep(1.5 if slug != "comments" else 1.1)
+                _capture_section(
+                    detail,
+                    sections_dir / f"work_{index + 1:02d}_{slug}.json",
+                    detail_url,
+                    f"work_detail_{slug}",
+                    {**base_extra, "trigger": tab_name},
+                )
+                captured += 1
+            update_status(
+                status_file,
+                "scanning",
+                70,
+                "正在读取作品明细",
+                f"已展开 {index + 1}/{limit} 条作品的总览、流量来源与观众画像。",
+                1,
+            )
+        finally:
+            try:
+                detail.close()
+            except Exception:
+                pass
+            time.sleep(0.35)
+    return captured
 
 
 def stage_pause(seconds: float) -> None:
@@ -147,6 +551,7 @@ def collect_pair(
     demo_delay: float = 0.0,
     status_file: Path | None = None,
     auto_export: bool = True,
+    max_work_details: int = 12,
 ) -> tuple[Path, Path]:
     try:
         from DrissionPage import Chromium, ChromiumOptions
@@ -267,7 +672,34 @@ def collect_pair(
                     "已保留页面数据，稍后可在扫描页选择官方 30 天 Excel。",
                     1,
                 )
-        update_status(status_file, "scanning", 68, "正在对照参考区间", "已验证播放、互动、完播、投稿与粉丝数据。", 1)
+        if max_work_details > 0:
+            try:
+                captured_sections = collect_supplemental_evidence(
+                    browser,
+                    tab,
+                    raw_dir,
+                    timeout,
+                    max_work_details=max_work_details,
+                    status_file=status_file,
+                )
+                print(
+                    f"[auto] captured {captured_sections} supplemental dashboard section snapshots",
+                    flush=True,
+                )
+            except Exception as exc:
+                detail = str(exc)
+                if "verification or access-warning" in detail.lower():
+                    raise
+                print(f"[auto] supplemental dashboard walk stopped early: {detail}", flush=True)
+                update_status(
+                    status_file,
+                    "scanning",
+                    70,
+                    "部分扩展页未读取",
+                    "已保留总览和官方导出数据；可在报告来源中查看本次实际读取范围。",
+                    1,
+                )
+        update_status(status_file, "scanning", 71, "正在对照参考区间", "已验证播放、互动、完播、投稿、粉丝与作品明细数据。", 1)
         stage_pause(demo_delay)
         return home_path, overview_path
     finally:
@@ -290,6 +722,7 @@ def main() -> int:
     parser.add_argument("--demo-delay", type=float, default=0.0)
     parser.add_argument("--status-file", type=Path)
     parser.add_argument("--no-auto-export", action="store_true")
+    parser.add_argument("--max-work-details", type=int, default=12)
     args = parser.parse_args()
     collect_pair(
         args.profile,
@@ -299,6 +732,7 @@ def main() -> int:
         args.demo_delay,
         args.status_file,
         auto_export=not args.no_auto_export,
+        max_work_details=args.max_work_details,
     )
     return 0
 

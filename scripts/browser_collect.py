@@ -76,11 +76,90 @@ def browser_path(explicit: str | Path | None) -> Path:
 
 PAGE_EXTRACT_SCRIPT = r"""
 return (() => {
+  const clean = (value) => (value || '').replace(/\s+/g, ' ').trim();
+  const isVisible = (el) => {
+    if (!el || !el.getBoundingClientRect) return false;
+    const rect = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden' && style.display !== 'none';
+  };
   const rows = Array.from(document.querySelectorAll('table tr')).slice(0, 200).map((row) =>
     Array.from(row.querySelectorAll('th,td')).slice(0, 30).map((cell) =>
-      (cell.innerText || cell.textContent || '').replace(/\s+/g, ' ').trim()
+      clean(cell.innerText || cell.textContent || '')
     )
   ).filter((row) => row.some(Boolean));
+  const controls = Array.from(
+    document.querySelectorAll('a,button,[role="tab"],[role="button"],[role="link"]')
+  ).filter(isVisible).map((el) => ({
+    tag: el.tagName,
+    role: el.getAttribute('role') || '',
+    text: clean(el.innerText || el.textContent || '').slice(0, 100),
+    href: el.getAttribute('href') || '',
+    aria_expanded: el.getAttribute('aria-expanded') || '',
+    disabled: Boolean(el.disabled),
+    class_name: typeof el.className === 'string' ? el.className.slice(0, 120) : ''
+  })).filter((item) => item.text).slice(0, 240);
+
+  const compactValue = (value, depth = 0) => {
+    if (value === null || value === undefined) return null;
+    if (typeof value === 'string') return value.length > 100 ? value.slice(0, 100) : value;
+    if (typeof value === 'number' || typeof value === 'boolean') return value;
+    if (depth > 4) return null;
+    if (Array.isArray(value)) return value.slice(0, 80).map((item) => compactValue(item, depth + 1));
+    if (typeof value === 'object') {
+      const result = {};
+      for (const key of Object.keys(value).slice(0, 30)) {
+        if (['avatar', 'avatar_larger', 'avatar_medium', 'cover', 'cover_item', 'url_list', 'play_info'].includes(key)) continue;
+        const item = value[key];
+        if (typeof item === 'function') continue;
+        result[key] = compactValue(item, depth + 1);
+      }
+      return result;
+    }
+    return null;
+  };
+  const charts = [];
+  try {
+    const metricNodes = Array.from(document.querySelectorAll('[_echarts_instance_]'));
+    for (const node of metricNodes) {
+      const fiberKey = Object.keys(node).find((key) => key.startsWith('__reactFiber$'));
+      let fiber = fiberKey ? node[fiberKey] : null;
+      for (let level = 0; fiber && level < 14; level += 1, fiber = fiber.return) {
+        const configs = fiber.memoizedProps && fiber.memoizedProps.gramConfig;
+        if (!Array.isArray(configs)) continue;
+        let hook = fiber.memoizedState;
+        for (let hookIndex = 0; hook && hookIndex < 24; hookIndex += 1, hook = hook.next) {
+          const state = hook.memoizedState;
+          if (!state || typeof state !== 'object' || Array.isArray(state)) continue;
+          const collected = [];
+          for (const config of configs) {
+            if (!config || !config.path) continue;
+            let value = state;
+            for (const part of String(config.path).split('.')) {
+              value = value && typeof value === 'object' ? value[part] : undefined;
+            }
+            if (value === null || value === undefined) continue;
+            collected.push({
+              title: config.title || '',
+              type: config.type || '',
+              path: config.path,
+              percent_mode: Boolean(config.percentMode),
+              data: compactValue(value)
+            });
+          }
+          if (collected.length) {
+            charts.push(...collected);
+            hook = null;
+            break;
+          }
+        }
+        if (charts.length) break;
+      }
+      if (charts.length) break;
+    }
+  } catch (error) {
+    charts.push({ error: String(error && error.message ? error.message : error) });
+  }
   const visibleText = (document.body && document.body.innerText ? document.body.innerText : '')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
@@ -89,7 +168,9 @@ return (() => {
     title: document.title,
     url: location.href,
     visible_text: visibleText,
-    tables: rows
+    tables: rows,
+    controls,
+    charts
   };
 })();
 """

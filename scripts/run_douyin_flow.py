@@ -72,6 +72,12 @@ def main() -> int:
     parser.add_argument("--no-auto-export", action="store_true")
     parser.add_argument("--no-wait-export", action="store_true")
     parser.add_argument(
+        "--max-work-details",
+        type=int,
+        default=12,
+        help="recent work detail pages to expand after account overview (default: 12; 0 disables)",
+    )
+    parser.add_argument(
         "--reuse-raw",
         action="store_true",
         help="reuse raw/home.json and raw/overview.json in the output directory instead of opening Edge",
@@ -207,6 +213,8 @@ def main() -> int:
                 str(args.timeout),
                 "--status-file",
                 str(status_file),
+                "--max-work-details",
+                str(args.max_work_details),
             ]
             if args.browser:
                 collect.extend(["--browser", str(args.browser)])
@@ -226,6 +234,12 @@ def main() -> int:
                 str(raw / "home.json"),
                 "--overview-snapshot",
                 str(raw / "overview.json"),
+                *[
+                    item
+                    for section_path in sorted((raw / "sections").glob("*.json"))
+                    if (raw / "sections").is_dir()
+                    for item in ("--section-snapshot", str(section_path))
+                ],
                 "--output",
                 str(account_path),
                 "--report-id",

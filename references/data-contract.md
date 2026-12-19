@@ -70,6 +70,15 @@ Official Douyin exports can encode unavailable cells as `-`, `--`, `—`, `–`,
 
 `daily_trend` is optional and contains one row per actual reporting day. Required row fields are `date` and `views`. Optional fields include `followers`, `leads`, `posts`, `likes`, `shares`, `comments`, `five_second_completion_rate`, `two_second_bounce_rate`, `cover_click_rate`, and `average_watch_seconds`. The dashboard runs its day-by-day wave replay only when at least seven daily rows are supplied. Its readout shows the daily play count plus followers/leads when present; an official short-video export without those fields falls back to daily likes and comments. Weekly or period summaries must not be expanded into invented daily points. Synthetic demonstration rows must remain under the synthetic data mode.
 
+Owner-dashboard accounts may also contain:
+
+- `account.bio` and `account.period_metrics` for captured yesterday / 7-day / 30-day / live summaries.
+- `work_analyses`: one object per captured recent work, with official per-work metrics, traffic sources, search keywords, and work-level audience distributions.
+- `audience.aggregated_from_works` and `traffic.aggregated_from_works`: explicit markers showing that an account-level view was computed from recent work pages and weighted by plays; these never claim to be the account-level fan portrait.
+- `capture_summary`: counts of captured account sections and work details plus gate/availability flags.
+
+Traffic shares and audience distributions are stored as `0..1`. A work-level aggregation must preserve its method and sampled-work count. Never fill the account fan portrait from work-level charts without keeping the `aggregated_from_works` label and the platform’s stated threshold note.
+
 Required core metrics for a complete diagnosis:
 
 - `views`
