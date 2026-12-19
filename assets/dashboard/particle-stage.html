@@ -61,7 +61,7 @@
 
     #space {
       position: fixed;
-      inset: 0;
+      inset: 0; width: 100%; height: 100%;
       z-index: 0;
       display: block;
       pointer-events: none;
@@ -69,7 +69,7 @@
 
     #helix {
       position: fixed;
-      inset: 0;
+      inset: 0; width: 100%; height: 100%;
       z-index: 1;
       display: block;
       pointer-events: none;
@@ -150,15 +150,15 @@
 
     .stage-main {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+      grid-template-columns: minmax(0, 1fr) minmax(280px, min(17.7vw, 340px));
       align-items: center;
       gap: clamp(24px, 4vw, 64px);
-      width: min(100%, 1460px);
+      width: min(100%, 1900px);
       margin: 0 auto;
     }
 
     /* ---------- score ---------- */
-    .hero-score { position: relative; max-width: 560px; }
+    .hero-score { position: relative; width: fit-content; max-width: 100%; }
 
     .hero-label {
       margin: 0 0 6px 6px;
@@ -353,6 +353,18 @@
     }
     @keyframes advance-run { to { transform: translateX(0); } }
 
+    /* narrow desktops: the corridor between score and cards is too small for the helix, so the
+       cards move under the score and the right side belongs to the helix alone */
+    @media (max-width: 1200px) {
+      .stage-main { grid-template-columns: minmax(0, 640px) 1fr; grid-template-rows: auto auto; align-content: center; }
+      .hero-score { grid-column: 1; grid-row: 1; }
+      .hero-cards { grid-column: 1; grid-row: 2; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+      .glass-card { padding: 12px 14px; border-radius: 14px; }
+      .glass-card strong { font-size: 22px; }
+      .glass-card p { font-size: 11.5px; }
+      .hero-actions { margin-top: 22px; }
+    }
+
     @media (max-width: 1080px) {
       .stage-main { grid-template-columns: 1fr; align-content: center; }
       .hero-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -515,6 +527,10 @@
       const helix = document.querySelector("#helix");
       const hctx = helix.getContext("2d");
       let hw = 0, hh = 0, hdpr = 1;
+      const TILT = -0.26;                       // slight lean: reads as 3D without spreading too wide
+      // Every viewport draws this one canonical helix; only its position and a uniform scale change.
+      const BASE = { radius: 250, height: 940, fov: 1050, turns: 2.35 };
+      const helixGeom = { cx: 0, cy: 0, radius: 0, height: 0, fov: BASE.fov, detail: 1 };
 
       function helixResize() {
         hdpr = Math.min(2, window.devicePixelRatio || 1);
@@ -523,18 +539,87 @@
         helix.width = Math.round(hw * hdpr);
         helix.height = Math.round(hh * hdpr);
         hctx.setTransform(hdpr, 0, 0, hdpr, 0, 0);
+        measureHelix();
+      }
+
+      // how far the canonical helix reaches from its centre over a full rotation
+      const REACH = (() => {
+        const cosT = Math.cos(TILT), sinT = Math.sin(TILT);
+        let x = 0, y = 0;
+        for (let k = 0; k < 96; k += 1) {
+          const rot = (k / 96) * TAU;
+          for (let i = 0; i <= 120; i += 1) {
+            const v = i / 120;
+            const theta = v * BASE.turns * TAU + rot;
+            const scale = BASE.fov / (BASE.fov + Math.sin(theta) * BASE.radius);
+            const dx = Math.cos(theta) * BASE.radius * scale;
+            const dy = (v - 0.5) * BASE.height * scale;
+            x = Math.max(x, Math.abs(dx * cosT - dy * sinT));
+            y = Math.max(y, Math.abs(dx * sinT + dy * cosT));
+          }
+        }
+        return { x, y };
+      })();
+
+      // layout box without transforms, so the entrance animations cannot make the helix breathe
+      function box(selector) {
+        const el = document.querySelector(selector);
+        let left = 0, top = 0;
+        for (let n = el; n; n = n.offsetParent) { left += n.offsetLeft; top += n.offsetTop; }
+        return { left, right: left + el.offsetWidth, top, bottom: top + el.offsetHeight };
+      }
+
+      // Put the helix in the corridor the layout leaves free and scale it down uniformly when that
+      // corridor is narrower than the canonical helix, so it never runs under the score or the cards.
+      const PAD = 36;
+      function measureHelix() {
+        const score = box(".hero-score");
+        const cards = box(".hero-cards");
+        const right = hw - (parseFloat(getComputedStyle(document.querySelector(".stage")).paddingRight) || 0);
+        let left, rightEdge, top, bottom, s;
+        if (cards.left > score.right + 40) {
+          // wide layout, cards right of the score: the helix owns the full-height space between
+          left = score.right; rightEdge = cards.left; top = 0; bottom = hh;
+          s = Math.min(((rightEdge - left) / 2 - PAD) / REACH.x, (hh * 1.02) / BASE.height);
+        } else if (cards.right < right - 40) {
+          // cards tucked under the score: the helix owns the right side, between header and footer
+          left = cards.right; rightEdge = right; top = box(".stage-top").bottom; bottom = box(".stage-foot").top;
+          s = Math.min(((rightEdge - left) / 2 - PAD) / REACH.x, ((bottom - top) / 2 - PAD) / REACH.y);
+        } else {
+          // single column: only the space right of the score and above the cards is free
+          left = score.right; rightEdge = right; top = box(".stage-top").bottom; bottom = cards.top;
+          s = Math.min(((rightEdge - left) / 2 - PAD) / REACH.x, ((bottom - top) / 2 - PAD) / REACH.y);
+        }
+        helixGeom.cx = (left + rightEdge) / 2;
+        helixGeom.cy = (top + bottom) / 2;
+        if (s >= 0.2) {
+          s = Math.min(1, s);
+          helixGeom.radius = BASE.radius * s;
+          helixGeom.height = BASE.height * s;
+          helixGeom.fov = BASE.fov * s;
+          helixGeom.detail = s;
+        } else {
+          // phones: no corridor at all, keep the free-standing backdrop placement
+          helixGeom.cx = hw * 0.665;
+          helixGeom.cy = hh * 0.5;
+          helixGeom.radius = Math.min(hw * 0.15, BASE.radius);
+          helixGeom.height = Math.min(hh * 1.02, BASE.height);
+          helixGeom.fov = BASE.fov;
+          helixGeom.detail = 1;
+        }
       }
 
       function helixRender(t) {
         hctx.clearRect(0, 0, hw, hh);
-        const cx = hw * 0.665;
-        const cy = hh * 0.5;
-        const radius = Math.min(hw * 0.15, 250);
-        const height = Math.min(hh * 1.02, 940);
-        const turns = 2.35;
-        const fov = 1050;
+        const cx = helixGeom.cx;
+        const cy = helixGeom.cy;
+        const radius = helixGeom.radius;
+        const height = helixGeom.height;
+        const fov = helixGeom.fov;
+        const detail = Math.max(helixGeom.detail, 0.6);   // particles shrink with the helix but never vanish
+        const turns = BASE.turns;
         const rot = t * 0.32;
-        const tilt = -0.26;
+        const tilt = TILT;
         const cosT = Math.cos(tilt);
         const sinT = Math.sin(tilt);
 
@@ -584,7 +669,7 @@
               z: z3,
               draw() {
                 const twinkle = 0.6 + 0.4 * Math.sin(t * 2.2 + i * 0.7 + s * 2);
-                const size = (front ? 2.2 : 1.3) * p.scale * (1 + 0.2 * Math.sin(v * 28 + t));
+                const size = (front ? 2.2 : 1.3) * p.scale * (1 + 0.2 * Math.sin(v * 28 + t)) * detail;
                 hctx.globalAlpha = (front ? 1 : 0.5) * twinkle;
                 hctx.drawImage(sprite, p.x - size * 2.4, p.y - size * 2.4, size * 4.8, size * 4.8);
               }
@@ -616,7 +701,7 @@
                 const y = p1.y + (p2.y - p1.y) * u;
                 const edge = Math.min(u, 1 - u) * 2;
                 const twinkle = 0.55 + 0.45 * Math.sin(t * 1.8 + k * 1.3 + j);
-                const size = (front ? 1.7 : 1) * (0.55 + edge * 0.65) * p1.scale;
+                const size = (front ? 1.7 : 1) * (0.55 + edge * 0.65) * p1.scale * detail;
                 hctx.globalAlpha = (front ? 0.9 : 0.42) * twinkle * (0.35 + edge * 0.65);
                 hctx.drawImage(sprite, x - size * 2, y - size * 2, size * 4, size * 4);
               }
@@ -722,6 +807,8 @@
 
       resizeAll();
       window.addEventListener("resize", resizeAll);
+      // the real account text and the web font arrive after first paint: re-measure once they have
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(measureHelix);
 
       if (reduced.matches) {
         spaceRender(12.3);
@@ -790,6 +877,8 @@
         setText("#cardNext", (data.actions && data.actions.headline) || "等待行动方案");
         setText("#cardNextDesc", "报告生成后在这里给出第一步。");
       }
+
+      measureHelix();
 
       // ---------- advance to the full report ----------
       const enter = () => window.location.replace("index.html?reveal=1");
