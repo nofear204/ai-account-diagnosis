@@ -42,18 +42,35 @@
 
     * { box-sizing: border-box; }
 
-    html,
+    html {
+      width: 100%;
+      min-height: 100%;
+      margin: 0;
+      background:
+        radial-gradient(1200px 800px at 76% 12%, rgba(96, 64, 190, 0.3), transparent 62%),
+        radial-gradient(1100px 800px at 8% 90%, rgba(30, 64, 170, 0.24), transparent 60%),
+        radial-gradient(900px 700px at 94% 82%, rgba(150, 70, 150, 0.14), transparent 65%),
+        linear-gradient(160deg, #04040c 0%, #0a0a26 46%, #050514 100%);
+    }
+
     body {
       width: 100%;
       min-height: 100%;
       margin: 0;
-      background: var(--bg);
-    }
-
-    body {
       color: var(--text);
       font-family: var(--ui);
       overflow: hidden;
+      background: transparent;
+    }
+
+    .scan-space {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      display: block;
+      pointer-events: none;
     }
 
     .scan-shell {
@@ -64,7 +81,7 @@
       align-items: center;
       gap: clamp(32px, 6vw, 96px);
       padding: clamp(28px, 6vw, 96px);
-      background: var(--bg);
+      background: transparent;
     }
 
     .scan-shell::before,
@@ -484,6 +501,7 @@
   </style>
 </head>
 <body>
+  <canvas class="scan-space" id="scanSpace" aria-hidden="true"></canvas>
   <main class="scan-shell" id="scanShell" aria-live="polite">
     <div class="scan-frame" aria-hidden="true">
       <canvas class="scan-halo" id="scanHalo"></canvas>
@@ -731,6 +749,79 @@
       }
 
       poll();
+    })();
+  </script>
+
+  <script>
+    (() => {
+      // deep-space starfield + bokeh, matching the particle stage palette
+      const space = document.querySelector("#scanSpace");
+      if (space) {
+        const sctx = space.getContext("2d");
+        const TAU = Math.PI * 2;
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+        let sw = 0, sh = 0, sdpr = 1, dots = [], bokeh = [];
+
+        function spaceResize() {
+          sdpr = Math.min(2, window.devicePixelRatio || 1);
+          sw = window.innerWidth;
+          sh = window.innerHeight;
+          space.width = Math.round(sw * sdpr);
+          space.height = Math.round(sh * sdpr);
+          sctx.setTransform(sdpr, 0, 0, sdpr, 0, 0);
+          dots = Array.from({ length: 200 }, () => ({
+            x: Math.random() * sw,
+            y: Math.random() * sh,
+            r: Math.random() * 1.2 + 0.2,
+            a: Math.random() * 0.5 + 0.08,
+            s: Math.random() * 1.4 + 0.3,
+            p: Math.random() * TAU
+          }));
+          bokeh = Array.from({ length: 22 }, () => ({
+            x: Math.random() * sw,
+            y: Math.random() * sh,
+            r: Math.random() * 28 + 12,
+            a: Math.random() * 0.05 + 0.02,
+            vy: -(Math.random() * 0.08 + 0.02),
+            p: Math.random() * TAU
+          }));
+        }
+
+        function spaceRender(t) {
+          sctx.clearRect(0, 0, sw, sh);
+          for (const b of bokeh) {
+            const y = ((b.y + t * b.vy * 60) % (sh + 90) + sh + 90) % (sh + 90) - 45;
+            const g = sctx.createRadialGradient(b.x, y, 0, b.x, y, b.r);
+            const alpha = b.a * (0.7 + 0.3 * Math.sin(t * 0.5 + b.p));
+            g.addColorStop(0, "rgba(190, 170, 255, " + alpha + ")");
+            g.addColorStop(1, "rgba(120, 140, 255, 0)");
+            sctx.fillStyle = g;
+            sctx.beginPath();
+            sctx.arc(b.x, y, b.r, 0, TAU);
+            sctx.fill();
+          }
+          for (const d of dots) {
+            sctx.globalAlpha = d.a * (0.55 + 0.45 * Math.sin(t * d.s + d.p));
+            sctx.fillStyle = "#ffffff";
+            sctx.beginPath();
+            sctx.arc(d.x, d.y, d.r, 0, TAU);
+            sctx.fill();
+          }
+          sctx.globalAlpha = 1;
+        }
+
+        spaceResize();
+        window.addEventListener("resize", spaceResize);
+        if (reduced.matches) {
+          spaceRender(12.3);
+        } else {
+          const spaceLoop = (now) => {
+            spaceRender(now / 1000);
+            requestAnimationFrame(spaceLoop);
+          };
+          requestAnimationFrame(spaceLoop);
+        }
+      }
     })();
   </script>
 
