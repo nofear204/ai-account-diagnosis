@@ -80,16 +80,6 @@
       border-radius: 24px;
     }
 
-    .scan-shell::after {
-      top: 0;
-      bottom: 0;
-      left: 0;
-      width: 2px;
-      background: var(--lime);
-      opacity: 0.65;
-      animation: overlay-scan 2.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
-    }
-
     .scan-frame {
       position: relative;
       width: min(46vw, 560px);
@@ -444,10 +434,6 @@
       transform: none;
     }
 
-    .scan-shell.is-export-gate::after {
-      background: var(--amber);
-    }
-
     .scan-shell.is-export-gate .scan-halo {
       opacity: 0.4;
       filter: saturate(0.55);
@@ -469,12 +455,6 @@
 
     .is-error .scan-halo { opacity: 0.5; filter: saturate(0.4); }
     .is-error .scan-copy h1 { color: var(--amber); }
-
-    @keyframes overlay-scan {
-      from { transform: translateX(-2px); opacity: 0; }
-      20% { opacity: 0.7; }
-      to { transform: translateX(100vw); opacity: 0; }
-    }
 
     @media (max-width: 760px) {
       body { overflow: auto; }
