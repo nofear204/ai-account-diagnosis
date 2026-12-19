@@ -3516,3 +3516,12 @@ body.is-reveal:not(.motion-audit):not(.is-instant) .guided-reveal.is-guided-visi
     animation: none !important;
   }
 }
+
+
+/* Avoid the one-frame scan overlay flash when arriving from the particle stage.
+   The inline head script adds .pre-reveal before first paint; finishScan removes it. */
+html.pre-reveal .scan-overlay,
+html.pre-reveal .topbar,
+html.pre-reveal .report-shell {
+  visibility: hidden;
+}

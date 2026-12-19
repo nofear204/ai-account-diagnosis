@@ -1762,6 +1762,7 @@
       state.revealPending = false;
       runRevealSequence();
     }
+    document.documentElement.classList.remove("pre-reveal");
   }
 
 
