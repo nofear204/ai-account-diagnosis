@@ -1,0 +1,1472 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>观势台 · 信号星系</title>
+  <style>
+    @font-face {
+      font-family: "Barlow Condensed";
+      font-style: normal;
+      font-weight: 600;
+      font-display: swap;
+      src: url("fonts/barlow-condensed-600-latin.woff2") format("woff2");
+      unicode-range: U+0000-00FF;
+    }
+    @font-face {
+      font-family: "Barlow Condensed";
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url("fonts/barlow-condensed-700-latin.woff2") format("woff2");
+      unicode-range: U+0000-00FF;
+    }
+    :root {
+      --text: #f5f5f5;
+      --muted: #a3a3a3;
+      --faint: #858585;
+      --lime: #ccff4d;
+      --mint: #77e6d4;
+      --amber: #ffd166;
+      --coral: #ff7867;
+      --ui: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+      --number: "Barlow Condensed", "Microsoft YaHei UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; }
+    html {
+      background:
+        radial-gradient(1200px 800px at 76% 12%, rgba(96, 64, 190, 0.3), transparent 62%),
+        radial-gradient(1100px 800px at 8% 90%, rgba(30, 64, 170, 0.24), transparent 60%),
+        radial-gradient(900px 700px at 94% 82%, rgba(150, 70, 150, 0.14), transparent 65%),
+        linear-gradient(160deg, #04040c 0%, #0a0a26 46%, #050514 100%);
+    }
+    body { overflow: hidden; color: var(--text); font-family: var(--ui); background: transparent; }
+    /* explicit 100% box: a canvas is a replaced element, so `inset: 0` alone would keep its
+       intrinsic (buffer) size and overflow the viewport on HiDPI screens (devicePixelRatio > 1) */
+    #stars { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; pointer-events: none; }
+    #galaxy { position: fixed; inset: 0; z-index: 1; display: block; width: 100%; height: 100%; cursor: default; }
+
+    .top {
+      position: fixed;
+      z-index: 3;
+      top: clamp(18px, 3vw, 34px);
+      left: clamp(20px, 3.4vw, 46px);
+      right: clamp(20px, 3.4vw, 46px);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 20px;
+      pointer-events: none;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand__mark {
+      display: grid;
+      width: 44px;
+      height: 44px;
+      place-items: center;
+      overflow: hidden;
+      border-radius: 13px;
+      background: var(--lime);
+      box-shadow: 0 0 26px rgba(204, 255, 77, 0.3);
+    }
+    .brand__mark img { display: block; width: 40px; height: 40px; object-fit: contain; }
+    .brand__copy { display: grid; line-height: 1.1; }
+    .brand__copy strong { font-size: 20px; font-weight: 800; letter-spacing: 0.05em; }
+    .brand__copy small { margin-top: 3px; color: var(--faint); font-family: var(--number); font-size: 11px; letter-spacing: 0.16em; }
+    .who {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 14px 8px 16px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      background: linear-gradient(140deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02));
+      backdrop-filter: blur(14px);
+    }
+    .who__copy { display: grid; text-align: right; line-height: 1.2; }
+    .who__copy strong { font-size: 14px; }
+    .who__copy small { color: var(--faint); font-size: 11px; }
+    .who__avatar {
+      display: grid;
+      width: 36px;
+      height: 36px;
+      place-items: center;
+      border-radius: 50%;
+      color: #1a1206;
+      background: linear-gradient(140deg, #ffe3ae, #ffb35c);
+      font-weight: 800;
+    }
+
+    /* ---------- data panel ---------- */
+    .panel {
+      position: fixed;
+      z-index: 4;
+      top: 50%;
+      right: clamp(20px, 4vw, 64px);
+      width: min(400px, 88vw);
+      max-height: 82vh;
+      overflow: auto;
+      padding: 26px 26px 22px;
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 22px;
+      background: linear-gradient(150deg, rgba(22, 24, 52, 0.93), rgba(9, 9, 26, 0.88));
+      backdrop-filter: blur(24px) saturate(1.35);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 30px 80px rgba(0, 0, 0, 0.45);
+      transform: translate(30px, -50%) scale(0.96);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 700ms cubic-bezier(0.16, 1, 0.3, 1), opacity 500ms ease;
+    }
+    .panel.is-open {
+      transform: translate(0, -50%) scale(1);
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .panel__status {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+    }
+    .panel__status i { width: 8px; height: 8px; border-radius: 50%; background: var(--dot, var(--mint)); }
+    .panel h2 { margin: 14px 0 0; font-size: 30px; font-weight: 800; letter-spacing: -0.01em; }
+    .panel__score {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin-top: 2px;
+      color: #fff;
+      font-family: var(--number);
+    }
+    .panel__score strong { font-size: 72px; font-weight: 600; line-height: 1; text-shadow: 0 0 30px var(--dot, rgba(119,230,212,0.5)); }
+    .panel__score small { color: var(--faint); font-size: 18px; }
+    .panel__summary { margin: 10px 0 0; color: var(--muted); font-size: 13px; line-height: 1.65; }
+    .components { display: grid; gap: 9px; margin-top: 18px; }
+    .component {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 7px;
+      padding: 11px 13px;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.03);
+    }
+    .component__name { font-size: 13px; font-weight: 700; }
+    .component__value { font-family: var(--number); font-size: 22px; font-weight: 600; text-align: right; }
+    .component__ref { color: var(--faint); font-size: 11px; }
+    .component[data-tone="good"] .component__value { color: var(--mint); }
+    .component[data-tone="near"] .component__value { color: var(--lime); }
+    .component[data-tone="watch"] .component__value { color: var(--amber); }
+    .component[data-tone="risk"] .component__value { color: var(--coral); }
+    .panel__back {
+      margin-top: 18px;
+      width: 100%;
+      min-height: 44px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.05);
+      font: 700 13px var(--ui);
+      cursor: pointer;
+      transition: background-color 180ms ease, border-color 180ms ease;
+    }
+    .panel__back:hover { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.28); }
+
+    .score-chip {
+      position: fixed;
+      z-index: 3;
+      left: clamp(20px, 3.4vw, 46px);
+      bottom: clamp(20px, 3.4vw, 40px);
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      padding: 12px 18px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      background: linear-gradient(140deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
+      backdrop-filter: blur(14px);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    }
+    .score-chip small { color: var(--faint); font-size: 11px; letter-spacing: 0.12em; }
+    .score-chip strong {
+      color: #fff;
+      font-family: var(--number);
+      font-size: 34px;
+      font-weight: 600;
+      line-height: 1;
+      text-shadow: 0 0 20px rgba(204, 255, 77, 0.45);
+    }
+    .score-chip span { color: var(--faint); font-family: var(--number); font-size: 13px; }
+
+    /* ---------- tour controls ---------- */
+    .tour {
+      position: fixed;
+      z-index: 4;
+      bottom: clamp(20px, 3.4vw, 40px);
+      left: 50%;
+      transform: translateX(-50%);
+      display: grid;
+      justify-items: center;
+      gap: 12px;
+    }
+    .dots { display: flex; gap: 9px; }
+    .dot {
+      width: 9px;
+      height: 9px;
+      padding: 0;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      border-radius: 50%;
+      background: transparent;
+      cursor: pointer;
+      transition: background-color 240ms ease, transform 240ms ease, border-color 240ms ease;
+    }
+    .dot.is-active { background: var(--dot, var(--mint)); border-color: transparent; transform: scale(1.35); }
+    .dot.is-done { background: rgba(255, 255, 255, 0.28); border-color: transparent; }
+    .hint { color: var(--muted); font-size: 12px; letter-spacing: 0.06em; opacity: 0; transition: opacity 600ms ease; }
+    .hint.is-visible { opacity: 1; }
+    .skip {
+      padding: 8px 18px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.04);
+      font: 700 12px var(--ui);
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 400ms ease;
+    }
+    .skip.is-visible { opacity: 1; pointer-events: auto; }
+    .skip:hover { color: var(--text); border-color: rgba(255, 255, 255, 0.3); }
+    .replay {
+      align-self: center;
+      flex: none;
+      padding: 8px 16px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.04);
+      backdrop-filter: blur(10px);
+      font: 700 12px var(--ui);
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      cursor: pointer;
+      pointer-events: auto;
+      transition: color 200ms ease, border-color 200ms ease, opacity 400ms ease;
+    }
+    .replay[hidden] { display: none; }
+    .replay:hover { color: var(--text); border-color: rgba(255, 255, 255, 0.3); }
+    .replay:disabled { opacity: 0.55; cursor: wait; }
+
+    /* ---------- report context: headline, score delta, funnel, priorities ---------- */
+    .headline {
+      flex: 1;
+      min-width: 0;
+      margin: 0 24px;
+      align-self: center;
+      color: rgba(245, 245, 245, 0.9);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .headline small { display: block; margin-bottom: 2px; color: var(--faint); font-size: 10px; font-weight: 600; letter-spacing: 0.16em; }
+    .score-chip { display: grid; gap: 3px; }
+    .score-chip__row { display: flex; align-items: baseline; gap: 6px; }
+    .score-chip__delta {
+      margin-left: 6px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      color: #15200a;
+      background: rgba(204, 255, 77, 0.85);
+      font-family: var(--number);
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+    .score-chip__delta.is-down { color: #2a0f0b; background: rgba(255, 120, 103, 0.85); }
+    .score-chip__prev { color: var(--faint); font-size: 10px; letter-spacing: 0.06em; }
+
+    .overview-only { transition: opacity 500ms ease; }
+    body.is-focused .overview-only { opacity: 0; pointer-events: none; }
+
+    .funnel {
+      position: fixed;
+      z-index: 3;
+      top: calc(clamp(18px, 3vw, 34px) + 60px);
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 9px 16px;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 14px;
+      background: linear-gradient(140deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
+      backdrop-filter: blur(14px);
+    }
+    .funnel__step { display: grid; line-height: 1.1; white-space: nowrap; }
+    .funnel__step small { color: var(--faint); font-size: 10px; letter-spacing: 0.08em; }
+    .funnel__step strong { color: var(--text); font-family: var(--number); font-size: 17px; font-weight: 600; }
+    .funnel__step--last strong { color: var(--lime); text-shadow: 0 0 16px rgba(204, 255, 77, 0.45); }
+    .funnel__rate { display: grid; justify-items: center; color: var(--muted); font-family: var(--number); font-size: 11px; line-height: 1.1; }
+    .funnel__rate i { color: rgba(255, 255, 255, 0.4); font-size: 13px; font-style: normal; }
+
+    .priorities {
+      position: fixed;
+      z-index: 3;
+      left: clamp(20px, 3.4vw, 46px);
+      top: 50%;
+      transform: translateY(-50%);
+      display: grid;
+      gap: 8px;
+      width: 236px;
+    }
+    .priorities__heading { margin: 0 0 4px; color: var(--faint); font-size: 11px; font-weight: 700; letter-spacing: 0.14em; }
+    .priority {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 2px 10px;
+      padding: 10px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      color: var(--text);
+      background: linear-gradient(140deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
+      backdrop-filter: blur(12px);
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 180ms ease, background-color 180ms ease;
+    }
+    .priority:hover { border-color: rgba(255, 255, 255, 0.26); background: rgba(255, 255, 255, 0.09); }
+    .priority__tag { grid-row: 1 / 3; align-self: start; margin-top: 1px; padding: 2px 6px; border-radius: 6px; color: #0b0b14; font-family: var(--number); font-size: 11px; font-weight: 700; letter-spacing: 0.04em; }
+    [data-priority="P0"] .priority__tag { background: var(--coral); }
+    [data-priority="P1"] .priority__tag { background: var(--amber); }
+    [data-priority="P2"] .priority__tag { background: var(--mint); }
+    .priority__name { font-size: 12px; font-weight: 700; }
+    .priority__title { color: var(--muted); font-size: 11px; }
+
+    .panel__meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .panel__weight { color: var(--faint); font-size: 11px; letter-spacing: 0.06em; }
+    .component__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .component__bar { position: relative; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.08); }
+    .component__bar i { position: absolute; top: 0; height: 100%; border-radius: 2px; background: var(--tone, var(--mint)); opacity: 0.9; }
+    .component__bar .bar__tick { width: 1px; height: 12px; top: -4px; border-radius: 1px; background: rgba(255, 255, 255, 0.35); }
+    .component__bar .bar__tick--top { background: rgba(255, 255, 255, 0.65); }
+    .component__meta { display: flex; justify-content: space-between; gap: 12px; color: var(--faint); font-size: 11px; }
+    .component__weight { white-space: nowrap; }
+    .component[data-tone="good"] { --tone: var(--mint); }
+    .component[data-tone="near"] { --tone: var(--lime); }
+    .component[data-tone="watch"] { --tone: var(--amber); }
+    .component[data-tone="risk"] { --tone: var(--coral); }
+
+    .diagnosis {
+      margin-top: 16px;
+      padding: 12px 14px 13px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-left: 3px solid var(--pri, var(--amber));
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.03);
+    }
+    .diagnosis[hidden] { display: none; }
+    .diagnosis[data-priority="P0"] { --pri: var(--coral); }
+    .diagnosis[data-priority="P1"] { --pri: var(--amber); }
+    .diagnosis[data-priority="P2"] { --pri: var(--mint); }
+    .diagnosis__head { display: flex; align-items: center; gap: 8px; color: var(--faint); font-size: 10px; font-weight: 700; letter-spacing: 0.14em; }
+    .diagnosis__tag { padding: 2px 6px; border-radius: 6px; color: #0b0b14; background: var(--pri); font-family: var(--number); font-size: 11px; letter-spacing: 0.04em; }
+    .diagnosis__title { margin: 7px 0 0; font-size: 15px; font-weight: 800; }
+    .diagnosis__decision { margin: 6px 0 0; color: var(--text); font-size: 12.5px; line-height: 1.55; }
+    .diagnosis__decision b { margin-right: 4px; color: var(--pri); }
+    .diagnosis__because { margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+
+    @media (max-width: 1200px) {
+      .headline, .priorities { display: none; }
+    }
+
+    /* ---------- headline is the entry point to the verdict ---------- */
+    .headline { pointer-events: auto; cursor: pointer; }
+    .headline:hover { color: #fff; }
+
+    /* ---------- verdict card (tour finale) ---------- */
+    #galaxy { transition: opacity 600ms ease; }
+    body.is-verdict #galaxy { opacity: 0.5; }
+    body.is-verdict .overview-only { opacity: 0; pointer-events: none; }
+    .verdict {
+      position: fixed;
+      z-index: 4;
+      top: 50%;
+      right: clamp(20px, 4vw, 64px);
+      width: min(470px, 92vw);
+      max-height: 86vh;
+      overflow: auto;
+      padding: 24px 26px 22px;
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 22px;
+      background: linear-gradient(150deg, rgba(22, 24, 52, 0.95), rgba(9, 9, 26, 0.92));
+      backdrop-filter: blur(24px) saturate(1.35);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 30px 80px rgba(0, 0, 0, 0.5);
+      transform: translate(30px, -50%) scale(0.96);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 700ms cubic-bezier(0.16, 1, 0.3, 1), opacity 500ms ease;
+    }
+    .verdict.is-open { transform: translate(0, -50%) scale(1); opacity: 1; pointer-events: auto; }
+    .verdict__kicker { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; color: var(--faint); font-size: 11px; font-weight: 700; letter-spacing: 0.1em; }
+    .verdict__kicker strong { color: #fff; font-family: var(--number); font-size: 30px; font-weight: 600; line-height: 1; letter-spacing: 0; }
+    .verdict__delta { padding: 1px 7px; border-radius: 999px; color: #15200a; background: rgba(204, 255, 77, 0.85); font-family: var(--number); font-size: 12px; font-weight: 700; letter-spacing: 0; }
+    .verdict__delta.is-down { color: #2a0f0b; background: rgba(255, 120, 103, 0.85); }
+    .verdict__prev { font-weight: 600; letter-spacing: 0.04em; }
+    .verdict__headline { margin: 10px 0 0; font-size: 24px; font-weight: 800; line-height: 1.3; letter-spacing: -0.01em; }
+    .verdict__block { margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+    .verdict__block[hidden] { display: none; }
+    .verdict__block > small { display: block; color: var(--faint); font-size: 10px; font-weight: 700; letter-spacing: 0.16em; }
+    .verdict__block p { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .verdict__block p b { display: block; margin-bottom: 2px; color: var(--text); font-weight: 700; }
+    .verdict__list { display: grid; gap: 8px; margin-top: 8px; }
+    .verdict__item {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 10px;
+      align-items: start;
+      padding: 10px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.03);
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 180ms ease, background-color 180ms ease;
+    }
+    .verdict__item:hover { border-color: rgba(255, 255, 255, 0.26); background: rgba(255, 255, 255, 0.07); }
+    .verdict__itemBody { display: grid; gap: 3px; }
+    .verdict__itemBody strong { font-size: 13px; font-weight: 700; }
+    .verdict__itemBody span { color: var(--muted); font-size: 12px; line-height: 1.45; }
+    .verdict__cta {
+      margin-top: 18px;
+      width: 100%;
+      min-height: 44px;
+      border: 0;
+      border-radius: 12px;
+      color: #15200a;
+      background: var(--lime);
+      font: 800 13px var(--ui);
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      box-shadow: 0 0 30px rgba(204, 255, 77, 0.25);
+      transition: filter 180ms ease;
+    }
+    .verdict__cta:hover { filter: brightness(1.08); }
+    .funnel--inline { position: static; transform: none; flex-wrap: wrap; gap: 10px; margin-top: 8px; padding: 0; border: 0; background: none; backdrop-filter: none; }
+
+    @media (max-width: 1200px) {
+      .verdict { right: 50%; transform: translate(50%, -50%) scale(0.96); }
+      .verdict.is-open { transform: translate(50%, -50%) scale(1); }
+    }
+    @media (max-height: 900px) {
+      .verdict { padding: 18px 20px 16px; }
+      .verdict__headline { margin-top: 8px; font-size: 21px; }
+      .verdict__block { margin-top: 12px; padding-top: 11px; }
+      .verdict__item { padding: 8px 11px; }
+      .verdict__cta { margin-top: 12px; min-height: 40px; }
+    }
+
+    /* laptop-height screens: compact the panel so score + metrics + diagnosis + back fit without scrolling */
+    @media (max-height: 900px) {
+      .panel { max-height: calc(100vh - 200px); padding: 18px 20px 16px; }
+      .panel h2 { margin-top: 8px; font-size: 26px; }
+      .panel__score strong { font-size: 52px; }
+      .panel__summary { margin-top: 6px; font-size: 12.5px; line-height: 1.5; }
+      .components { gap: 7px; margin-top: 12px; }
+      .component { gap: 5px; padding: 8px 12px; }
+      .component__name { font-size: 12.5px; }
+      .component__value { font-size: 19px; }
+      .diagnosis { margin-top: 10px; padding: 9px 12px 10px; }
+      .diagnosis__title { margin-top: 5px; font-size: 14px; }
+      .diagnosis__decision { margin-top: 4px; font-size: 12px; line-height: 1.45; }
+      .diagnosis__because { font-size: 11.5px; line-height: 1.45; }
+      .panel__back { margin-top: 12px; min-height: 40px; }
+    }
+    @media (max-width: 900px) {
+      .panel { right: 50%; transform: translate(50%, -46%) scale(0.96); }
+      .panel.is-open { transform: translate(50%, -50%) scale(1); }
+      .who__copy { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stars" aria-hidden="true"></canvas>
+  <canvas id="galaxy"></canvas>
+
+  <header class="top">
+    <div class="brand">
+      <span class="brand__mark" aria-hidden="true">
+        <img src="fox-color-08-graphite.svg" alt="">
+      </span>
+      <span class="brand__copy">
+        <strong>观势台 · 信号星系</strong>
+        <small>ACCOUNT GALAXY</small>
+      </span>
+    </div>
+    <p class="headline" id="headline"></p>
+    <button class="replay" id="replay" type="button" hidden>↻ 重播演示</button>
+    <div class="who">
+      <span class="who__copy">
+        <strong id="whoName">变量增长实验室</strong>
+        <small id="whoMeta">@变量研究所 · 抖音 · 合成示例</small>
+      </span>
+      <span class="who__avatar" id="whoMark" aria-hidden="true">变</span>
+    </div>
+  </header>
+
+  <aside class="panel" id="panel" aria-live="polite">
+    <div class="panel__meta">
+      <span class="panel__status" id="pStatus"><i></i><span id="pStatusLabel">—</span></span>
+      <span class="panel__weight" id="pWeight"></span>
+    </div>
+    <h2 id="pName">—</h2>
+    <div class="panel__score"><strong id="pScore">—</strong><small>/100</small></div>
+    <p class="panel__summary" id="pSummary"></p>
+    <div class="components" id="pComponents"></div>
+    <div class="diagnosis" id="pDiagnosis" hidden></div>
+    <button class="panel__back" id="pBack" type="button">← 返回星系</button>
+  </aside>
+
+  <section class="verdict" id="verdict" aria-label="本期结论">
+    <div class="verdict__kicker">
+      <small>本期结论 · 综合健康分</small>
+      <strong id="vScore">—</strong>
+      <span class="verdict__delta" id="vDelta"></span>
+      <span class="verdict__prev" id="vPrev"></span>
+    </div>
+    <h2 class="verdict__headline" id="vHeadline"></h2>
+    <div class="verdict__block" id="vBottleneck">
+      <small>瓶颈</small>
+      <p><b id="vDecision"></b><span id="vBecause"></span></p>
+    </div>
+    <div class="verdict__block">
+      <small>先动这三处 · 点击查看维度</small>
+      <div class="verdict__list" id="vPriorities"></div>
+    </div>
+    <div class="verdict__block">
+      <small>从曝光到咨询</small>
+      <div class="funnel funnel--inline" id="vFunnel"></div>
+    </div>
+    <button class="verdict__cta" id="verdictGo" type="button">进入星系 · 自由探索</button>
+  </section>
+
+  <div class="score-chip">
+    <div class="score-chip__row">
+      <small>综合健康分</small>
+      <strong id="scoreTotal">74</strong><span>/100</span>
+      <span class="score-chip__delta" id="scoreDelta"></span>
+    </div>
+    <span class="score-chip__prev" id="scorePrev"></span>
+  </div>
+
+  <div class="funnel overview-only" id="funnel" aria-label="从曝光到咨询"></div>
+  <aside class="priorities overview-only" id="priorities" aria-label="先动这三处">
+    <p class="priorities__heading">先动这三处</p>
+  </aside>
+
+  <div class="tour">
+    <div class="dots" id="dots"></div>
+    <p class="hint" id="hint">点击任意行星，查看该维度的完整数据</p>
+    <button class="skip" id="skip" type="button">跳过导览 · 直接探索</button>
+  </div>
+
+  <script>
+    (async () => {
+      const TAU = Math.PI * 2;
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+      // embedded sample report (out/full-demo/report/report.json) used when the page is not served next to a real one
+      const DEMO_REPORT = {"schema_version":1,"meta":{"product_name":"观势台","report_id":"DEMO-20261217-001","generated_at":"2026-12-17T09:30:00+08:00","platform":"抖音","platform_code":"douyin","industry":"职场技能","period_start":"2026-11-17","period_end":"2026-12-16","data_mode":"synthetic_demo","data_label":"SAMPLE · 合成示例数据","data_detail":"账号指标、内容明细与行业参考值均为演示流程而合成，不代表真实账号或真实行业统计。","sources":[{"name":"账号经营演示数据","type":"synthetic","captured_at":"2026-12-17T09:30:00+08:00"},{"name":"内容明细演示数据","type":"synthetic","captured_at":"2026-12-17T09:30:00+08:00"},{"name":"职场技能参考基准","type":"synthetic_benchmark","captured_at":"2026-12-10T12:00:00+08:00","period":"演示周期","method":"按 2.5万–3.5万粉知识技能账号合成的演示参考值"}],"benchmark":{},"partial":false,"partial_note":"六个维度均具备评分所需数据。"},"account":{"name":"变量增长实验室","handle":"变量研究所","avatar_mark":"变","platform":"抖音","platform_code":"douyin","industry":"职场技能","offer":"数据分析实战课","goal":"30 天内获得 320 条有效咨询","period_start":"2026-11-17","period_end":"2026-12-16","report_id":"DEMO-20261217-001","previous_score":68.5},"score":{"total":74,"previous":68.5,"delta":5.5,"grade":"势能充足","max":100,"partial":false},"headline":"流量结构很强，但转化效率拖了后腿","executive_summary":"综合得分 74 分。可评分维度为：转化效率 58 分、定位清晰 67 分、内容表现 69 分、增长效率 79 分、受众匹配 79 分、流量结构 88 分。高意向观众已经出现，但从内容到咨询的最后一步缺少统一理由。","bottleneck_explanation":"先把“了解方法”接到“获得诊断”。高意向观众已经出现，但从内容到咨询的最后一步缺少统一理由。","watchouts":["先处理转化效率，每次只改一个环节并保留来源。","下一周期用同一口径复查，确认变化来自本次调整。","账号指标、内容明细与行业参考值均为演示流程而合成，不代表真实账号或真实行业统计。"],"narrative_author":"规则引擎","dimensions":[{"id":"content","name":"内容表现","weight":0.25,"score":69,"raw_score":69.5,"status":"watch","status_label":"待优化","summary":"内容有起量能力，但稳定停留与持续交付仍低于参考。","components":[{"name":"平均完播率","weight":0.45,"score":69.0,"value":0.326,"unit":"ratio","display":"32.6%","reference":"参考 37.8% · 头部 44.5%","peer_note":"","tone":"watch","source":"内容明细演示数据"},{"name":"互动率","weight":0.35,"score":72.3,"value":0.047,"unit":"ratio","display":"4.7%","reference":"参考 5.2% · 头部 6.8%","peer_note":"","tone":"near","source":"内容明细演示数据"},{"name":"更新完成度","weight":0.2,"score":65.5,"value":18.0,"unit":"count","display":"18","reference":"参考 22 · 头部 26","peer_note":"","tone":"watch","source":"内容明细演示数据"}]},{"id":"growth","name":"增长效率","weight":0.2,"score":79,"raw_score":78.6,"status":"healthy","status_label":"健康","summary":"关注规模继续扩大，主页关注承接仍有提升空间。","components":[{"name":"粉丝增长率","weight":0.4,"score":87.1,"value":0.0606621731723576,"unit":"ratio","display":"6.1%","reference":"参考 5.0% · 头部 8.0%","peer_note":"","tone":"good","source":"由账号期初与期末关注数计算"},{"name":"主页关注转化","weight":0.35,"score":71.1,"value":0.0533,"unit":"ratio","display":"5.3%","reference":"参考 6.0% · 头部 8.2%","peer_note":"","tone":"near","source":"账号经营演示数据"},{"name":"活跃粉丝占比","weight":0.25,"score":75.6,"value":0.68,"unit":"ratio","display":"68.0%","reference":"参考 72.0% · 头部 82.0%","peer_note":"","tone":"near","source":"账号经营演示数据"}]},{"id":"traffic","name":"流量结构","weight":0.15,"score":88,"raw_score":88.2,"status":"leader","status_label":"领先","summary":"搜索与回访形成了第二条流量通道，结构比单纯依赖推荐更健康。","components":[{"name":"搜索流量占比","weight":0.4,"score":91.1,"value":0.19,"unit":"ratio","display":"19.0%","reference":"参考 14.0% · 头部 23.0%","peer_note":"","tone":"good","source":"流量结构演示数据"},{"name":"回访观众占比","weight":0.3,"score":86.7,"value":0.34,"unit":"ratio","display":"34.0%","reference":"参考 30.0% · 头部 42.0%","peer_note":"","tone":"good","source":"流量结构演示数据"},{"name":"推荐流量占比","weight":0.3,"score":85.7,"value":0.62,"unit":"ratio","display":"62.0%","reference":"参考 58.0% · 头部 72.0%","peer_note":"","tone":"good","source":"流量结构演示数据"}]},{"id":"audience","name":"受众匹配","weight":0.15,"score":79,"raw_score":78.7,"status":"healthy","status_label":"健康","summary":"核心兴趣与账号定位基本一致，高意向行为还需要更清楚地识别。","components":[{"name":"核心兴趣占比","weight":0.45,"score":77.6,"value":0.66,"unit":"ratio","display":"66.0%","reference":"参考 68.0% · 头部 80.0%","peer_note":"","tone":"near","source":"受众兴趣演示数据"},{"name":"意向匹配","weight":0.35,"score":74.7,"value":0.7,"unit":"ratio","display":"70.0%","reference":"参考 75.0% · 头部 88.0%","peer_note":"","tone":"near","source":"高意向行为与课程定位匹配评估"},{"name":"核心年龄占比","weight":0.2,"score":88.0,"value":0.48,"unit":"ratio","display":"48.0%","reference":"参考 44.0% · 头部 54.0%","peer_note":"","tone":"good","source":"受众年龄演示数据"}]},{"id":"positioning","name":"定位清晰","weight":0.1,"score":67,"raw_score":67.3,"status":"watch","status_label":"待优化","summary":"专业标签清晰，购买理由与下一步行动没有形成同一个焦点。","components":[{"name":"核心选题占比","weight":0.35,"score":69.3,"value":0.52,"unit":"ratio","display":"52.0%","reference":"参考 60.0% · 头部 75.0%","peer_note":"","tone":"watch","source":"内容标签演示数据"},{"name":"简介清晰度","weight":0.25,"score":78.2,"value":0.88,"unit":"ratio","display":"88.0%","reference":"参考 90.0% · 头部 100.0%","peer_note":"","tone":"near","source":"主页信息人工评估"},{"name":"行动路径清晰度","weight":0.4,"score":58.8,"value":0.5,"unit":"ratio","display":"50.0%","reference":"参考 68.0% · 头部 88.0%","peer_note":"","tone":"risk","source":"主页与内容行动入口人工评估"}]},{"id":"conversion","name":"转化效率","weight":0.15,"score":58,"raw_score":57.6,"status":"critical","status_label":"风险","summary":"已有触达没有顺畅进入咨询或下一层行动。","components":[{"name":"咨询转化率","weight":0.7,"score":56.0,"value":0.14,"unit":"ratio","display":"14.0%","reference":"参考 20.0% · 头部 27.0%","peer_note":"","tone":"risk","source":"咨询登记演示数据"},{"name":"咨询目标完成","weight":0.3,"score":61.5,"value":246.0,"unit":"count","display":"246","reference":"参考 320 · 头部 378","peer_note":"","tone":"watch","source":"咨询登记演示数据"}]}],"evidence":[{"label":"周期播放","value":"128万","detail":"环比 +18.7%","tone":"good"},{"label":"咨询转化率","value":"14.0%","detail":"参考 20.0%","tone":"risk"},{"label":"净增关注","value":"+1,638","detail":"增长率 6.1%","tone":"good"}],"issues":[{"id":"conversion","title":"有增长，没接住","decision":"先把“了解方法”接到“获得诊断”","because":"高意向观众已经出现，但从内容到咨询的最后一步缺少统一理由。","evidence":"咨询转化率 14.0%，参考 20.0% · 头部 27.0%","score":58,"status":"critical","priority":"P0"},{"id":"positioning","title":"专业很清楚，购买理由不够清楚","decision":"让简介、置顶与高意向内容说同一件事","because":"观众知道账号懂方法，却不一定知道现在适合得到什么。","evidence":"行动路径清晰度 50.0%，参考 68.0% · 头部 88.0%","score":67,"status":"watch","priority":"P1"},{"id":"content","title":"能起量，稳定交付不足","decision":"保留有效题型，补足能带来咨询的连续内容","because":"播放有基础，但完播、互动和更新节奏都还没有形成稳定优势。","evidence":"更新完成度 18，参考 22 · 头部 26","score":69,"status":"watch","priority":"P1"},{"id":"audience","title":"人群不小，意向分层不够","decision":"把泛兴趣观众和高意向观众分开承接","because":"核心兴趣已经形成，但意图识别仍偏粗。","evidence":"意向匹配 70.0%，参考 75.0% · 头部 88.0%","score":79,"status":"healthy","priority":"P2"},{"id":"growth","title":"关注在涨，主页承接还可加强","decision":"让主页在十秒内给出关注理由","because":"新增关注延续增长，主页转化仍略低于参考。","evidence":"主页关注转化 5.3%，参考 6.0% · 头部 8.2%","score":79,"status":"healthy","priority":"P2"},{"id":"traffic","title":"流量结构仍有提升空间","decision":"放大已经有效的搜索与回访入口","because":"流量来源还有可以复制的第二条通道。","evidence":"推荐流量占比 62.0%，参考 58.0% · 头部 72.0%","score":88,"status":"leader","priority":"P2"}],"funnel":[{"label":"内容曝光","value":1280000.0,"display":"128万","from_start":1.0,"from_previous":null,"step_rate":"100%"},{"label":"主页访问","value":30720.0,"display":"3.07万","from_start":0.024,"from_previous":0.024,"step_rate":"2.4%"},{"label":"新增关注","value":1638.0,"display":"1,638","from_start":0.0013,"from_previous":0.0533,"step_rate":"5.3%"},{"label":"有效咨询","value":246.0,"display":"246","from_start":0.0002,"from_previous":0.1502,"step_rate":"15.0%"}],"funnel_note":"逐级转化只描述演示流程中的数据关系，不等同于平台归因模型。","traffic":{"sources":[{"label":"推荐流量","share":0.62,"tone":"primary"},{"label":"搜索流量","share":0.19,"tone":"signal"},{"label":"关注页","share":0.08,"tone":"muted"},{"label":"主页访问","share":0.06,"tone":"muted"},{"label":"其他","share":0.05,"tone":"muted"}],"note":"搜索占比高于参考值，说明方法型标题已经形成一部分主动需求。"},"audience":{"core_interest_share":{"value":0.66,"unit":"ratio","benchmark":0.68,"top_quartile":0.8,"source":"受众兴趣演示数据"},"intent_fit_score":{"value":0.7,"unit":"ratio","benchmark":0.75,"top_quartile":0.88,"source":"高意向行为与课程定位匹配评估"},"age_core_share":{"value":0.48,"unit":"ratio","benchmark":0.44,"top_quartile":0.54,"source":"受众年龄演示数据"},"ages":[{"label":"18–24","share":0.27},{"label":"25–34","share":0.48},{"label":"35–44","share":0.18},{"label":"其他","share":0.07}],"interests":[{"label":"数据分析","share":0.42,"aligned":true},{"label":"职场成长","share":0.24,"aligned":true},{"label":"副业变现","share":0.2,"aligned":false},{"label":"生活方式","share":0.14,"aligned":false}],"intents":[{"label":"在职转岗","share":0.39},{"label":"提升效率","share":0.33},{"label":"副业探索","share":0.19},{"label":"其他","share":0.09}]},"trend":[{"week":"W1","views":178000,"followers":251,"leads":31},{"week":"W2","views":204000,"followers":279,"leads":38},{"week":"W3","views":221000,"followers":304,"leads":42},{"week":"W4","views":229000,"followers":286,"leads":44},{"week":"W5","views":216000,"followers":244,"leads":39},{"week":"W6","views":232000,"followers":274,"leads":52}],"daily_trend":[{"date":"2026-11-17","views":42533,"followers":65,"leads":11},{"date":"2026-11-18","views":50329,"followers":75,"leads":12},{"date":"2026-11-19","views":50809,"followers":74,"leads":10},{"date":"2026-11-20","views":46555,"followers":63,"leads":7},{"date":"2026-11-21","views":42608,"followers":47,"leads":5},{"date":"2026-11-22","views":37766,"followers":35,"leads":5},{"date":"2026-11-23","views":30714,"followers":32,"leads":7},{"date":"2026-11-24","views":27206,"followers":39,"leads":9},{"date":"2026-11-25","views":32033,"followers":51,"leads":9},{"date":"2026-11-26","views":39999,"followers":59,"leads":8},{"date":"2026-11-27","views":43488,"followers":59,"leads":6},{"date":"2026-11-28","views":43165,"followers":49,"leads":4},{"date":"2026-11-29","views":42996,"followers":35,"leads":4},{"date":"2026-11-30","views":41181,"followers":26,"leads":6},{"date":"2026-12-01","views":35394,"followers":27,"leads":9},{"date":"2026-12-02","views":31176,"followers":38,"leads":11},{"date":"2026-12-03","views":35074,"followers":55,"leads":11},{"date":"2026-12-04","views":43899,"followers":68,"leads":10},{"date":"2026-12-05","views":50015,"followers":72,"leads":8},{"date":"2026-12-06","views":52675,"followers":66,"leads":7},{"date":"2026-12-07","views":54918,"followers":55,"leads":8},{"date":"2026-12-08","views":54290,"followers":47,"leads":10},{"date":"2026-12-09","views":47168,"followers":47,"leads":12},{"date":"2026-12-10","views":38433,"followers":56,"leads":12},{"date":"2026-12-11","views":36275,"followers":70,"leads":10},{"date":"2026-12-12","views":40176,"followers":81,"leads":7},{"date":"2026-12-13","views":43667,"followers":81,"leads":5},{"date":"2026-12-14","views":45679,"followers":71,"leads":5},{"date":"2026-12-15","views":49004,"followers":55,"leads":7},{"date":"2026-12-16","views":50775,"followers":40,"leads":11}],"content_highlights":[{"id":"C01","title":"我用一张表，找出团队最赚钱的客户","topic":"数据分析方法","published_at":"2026-11-19","format":"案例拆解","views":214000,"completion_rate":0.416,"engagement_rate":0.061,"new_followers":312,"qualified_leads":62,"signal":"高效转化"},{"id":"C02","title":"转行数据分析，先别急着学 Python","topic":"职场转型","published_at":"2026-11-25","format":"观点口播","views":233000,"completion_rate":0.288,"engagement_rate":0.044,"new_followers":209,"qualified_leads":19,"signal":"高意向，承接弱"},{"id":"C03","title":"为什么你的周报没人看","topic":"职场表达","published_at":"2026-12-01","format":"方法拆解","views":168000,"completion_rate":0.348,"engagement_rate":0.05,"new_followers":236,"qualified_leads":34,"signal":"稳定表现"},{"id":"C04","title":"三分钟做一张老板要的看板","topic":"数据可视化","published_at":"2026-12-05","format":"实操演示","views":183000,"completion_rate":0.351,"engagement_rate":0.056,"new_followers":189,"qualified_leads":38,"signal":"高收藏"},{"id":"C05","title":"领导最怕你已经会的 3 个函数","topic":"Excel 技巧","published_at":"2026-12-09","format":"清单口播","views":276000,"completion_rate":0.301,"engagement_rate":0.039,"new_followers":151,"qualified_leads":12,"signal":"流量高，关注弱"},{"id":"C06","title":"普通人做副业的一天","topic":"个人日常","published_at":"2026-12-12","format":"Vlog","views":89000,"completion_rate":0.257,"engagement_rate":0.031,"new_followers":44,"qualified_leads":2,"signal":"偏离定位"}],"benchmarks":[{"dimension":"内容表现","label":"平均完播率","value":"32.6%","reference":"参考 37.8% · 头部 44.5%","score":69.0,"tone":"watch"},{"dimension":"内容表现","label":"互动率","value":"4.7%","reference":"参考 5.2% · 头部 6.8%","score":72.3,"tone":"near"},{"dimension":"内容表现","label":"更新完成度","value":"18","reference":"参考 22 · 头部 26","score":65.5,"tone":"watch"},{"dimension":"增长效率","label":"粉丝增长率","value":"6.1%","reference":"参考 5.0% · 头部 8.0%","score":87.1,"tone":"good"},{"dimension":"增长效率","label":"主页关注转化","value":"5.3%","reference":"参考 6.0% · 头部 8.2%","score":71.1,"tone":"near"},{"dimension":"增长效率","label":"活跃粉丝占比","value":"68.0%","reference":"参考 72.0% · 头部 82.0%","score":75.6,"tone":"near"},{"dimension":"流量结构","label":"搜索流量占比","value":"19.0%","reference":"参考 14.0% · 头部 23.0%","score":91.1,"tone":"good"},{"dimension":"流量结构","label":"回访观众占比","value":"34.0%","reference":"参考 30.0% · 头部 42.0%","score":86.7,"tone":"good"},{"dimension":"流量结构","label":"推荐流量占比","value":"62.0%","reference":"参考 58.0% · 头部 72.0%","score":85.7,"tone":"good"},{"dimension":"受众匹配","label":"核心兴趣占比","value":"66.0%","reference":"参考 68.0% · 头部 80.0%","score":77.6,"tone":"near"},{"dimension":"受众匹配","label":"意向匹配","value":"70.0%","reference":"参考 75.0% · 头部 88.0%","score":74.7,"tone":"near"},{"dimension":"受众匹配","label":"核心年龄占比","value":"48.0%","reference":"参考 44.0% · 头部 54.0%","score":88.0,"tone":"good"},{"dimension":"定位清晰","label":"核心选题占比","value":"52.0%","reference":"参考 60.0% · 头部 75.0%","score":69.3,"tone":"watch"},{"dimension":"定位清晰","label":"简介清晰度","value":"88.0%","reference":"参考 90.0% · 头部 100.0%","score":78.2,"tone":"near"},{"dimension":"定位清晰","label":"行动路径清晰度","value":"50.0%","reference":"参考 68.0% · 头部 88.0%","score":58.8,"tone":"risk"},{"dimension":"转化效率","label":"咨询转化率","value":"14.0%","reference":"参考 20.0% · 头部 27.0%","score":56.0,"tone":"risk"},{"dimension":"转化效率","label":"咨询目标完成","value":"246","reference":"参考 320 · 头部 378","score":61.5,"tone":"watch"}],"benchmark_label":"合成参考基准","actions":{"headline":"7 天把流量接成咨询","priority_moves":[{"dimension":"conversion","title":"重写高意向内容的行动出口","evidence":"咨询转化率 14.0%，参考 20.0% · 头部 27.0%","change":"选 3 条高意向内容，在结尾统一使用“适合谁 + 能得到什么 + 评论「诊断」”的三句式，不再放多个分散入口。","check":"7 天后先看咨询转化率能否从 14.0% 回到 20.0%，同时保留内容播放与关注变化作对照。","rank":1,"impact":"最高杠杆"},{"dimension":"positioning","title":"统一主页与置顶三件套","evidence":"行动路径清晰度 50.0%，参考 68.0% · 头部 88.0%","change":"第一条置顶讲结果案例，第二条讲适合的人，第三条讲开始路径；主页简介只保留一个主行动入口。","check":"请 5 位目标观众复述“这个账号帮谁解决什么、下一步做什么”，至少 4 人能完整说出。","rank":2,"impact":"第二优先"},{"dimension":"content","title":"把选题收敛成三个可复用支柱","evidence":"更新完成度 18，参考 22 · 头部 26","change":"保留案例拆解、方法清单、实操演示三类，用同一结构各重做一条表现最好的内容，停止临时起意的泛主题。","check":"连续 7 天记录完播与互动变化，下一周期先做到从 18/22 的更新完成度回到目标附近。","rank":3,"impact":"第三优先"}],"days":[{"day":"D1","title":"锁住有效内容","task":"选出互动和咨询表现最好的 3 条内容，不改已经有效的选题与结构。"},{"day":"D2","title":"统一主页理由","task":"重写简介和 3 条置顶，让结果、适合人群与下一步只保留一个焦点。"},{"day":"D3","title":"改第一条行动出口","task":"重写第一条高意向内容结尾，统一使用评论「诊断」作为入口。"},{"day":"D4","title":"发布一条结果案例","task":"用真实过程与可验证细节说明方法，结尾重复同一个行动入口。"},{"day":"D5","title":"接住关键词","task":"准备「诊断」后的第一条回复，问清目标、现状和希望解决的问题。"},{"day":"D6","title":"复制第二条承接","task":"在另一条搜索型内容上做同样改动，保留发布时间与来源记录。"},{"day":"D7","title":"看咨询不看热闹","task":"对照 7 天前后转化；下一阶段总目标保持 320 条有效咨询，并记录哪项改动生效。"}]},"sources":[{"name":"账号经营演示数据","type":"synthetic","captured_at":"2026-12-17T09:30:00+08:00"},{"name":"内容明细演示数据","type":"synthetic","captured_at":"2026-12-17T09:30:00+08:00"},{"name":"职场技能参考基准","type":"synthetic_benchmark","captured_at":"2026-12-10T12:00:00+08:00","period":"演示周期","method":"按 2.5万–3.5万粉知识技能账号合成的演示参考值"}]};
+
+      // ---------- data: a report.json (live) is mapped into planets; the embedded sample is the fallback ----------
+      const PALETTE = [["#ffd166", 44], ["#ccff4d", 40], ["#77e6d4", 36], ["#9be8ff", 36], ["#ffb35c", 33], ["#ff7867", 38], ["#c9b3ff", 34]];
+      const DIM_STYLE = { content: 0, growth: 1, traffic: 2, audience: 3, positioning: 4, conversion: 5 };
+      const PRIORITY_ORDER = { P0: 0, P1: 1, P2: 2 };
+      function buildFromReport(report) {
+        const dims = Array.isArray(report.dimensions) ? report.dimensions : [];
+        const issues = Array.isArray(report.issues) ? report.issues : [];
+        const issueById = new Map(issues.map((i) => [i.id, i]));
+        const dimensions = dims.map((dim, i) => {
+          const [color, r] = PALETTE[DIM_STYLE[dim.id] ?? i % PALETTE.length];
+          const issue = issueById.get(dim.id) || {};
+          return {
+            id: dim.id, name: dim.name, score: Math.round(dim.score), statusLabel: dim.status_label, tone: dim.status,
+            color, r, weight: dim.weight, summary: dim.summary,
+            issue: { priority: issue.priority || "", title: issue.title || "", decision: issue.decision || "", because: issue.because || "" },
+            components: (dim.components || []).map((c) => [c.name, c.display, c.reference, c.tone, c.score, c.weight])
+          };
+        });
+        const indexOf = new Map(dimensions.map((d, i) => [d.id, i]));
+        const priorities = issues
+          .filter((i) => indexOf.has(i.id))
+          .sort((a, b) => (PRIORITY_ORDER[a.priority] ?? 9) - (PRIORITY_ORDER[b.priority] ?? 9) || a.score - b.score)
+          .slice(0, 3)
+          .map((i) => ({ index: indexOf.get(i.id), priority: i.priority, name: dimensions[indexOf.get(i.id)].name,
+            title: i.title, decision: i.decision, because: i.because }));
+        const score = report.score || {};
+        const account = report.account || {};
+        const meta = report.meta || {};
+        const total = Number(score.total ?? 0);
+        const previous = Number(score.previous ?? total);
+        return {
+          dimensions,
+          report: {
+            account,
+            demo: meta.data_mode === "synthetic_demo",
+            period: account.period_start && account.period_end ? account.period_start.slice(5) + " – " + account.period_end.slice(5) : "",
+            score: { total: Math.round(total), previous, delta: Number(score.delta ?? total - previous), grade: score.grade || "" },
+            headline: report.headline || "",
+            bottleneck: priorities[0] ? { decision: priorities[0].decision, because: priorities[0].because } : null,
+            funnel: (report.funnel || []).map((s) => ({ label: s.label, display: s.display, rate: s.step_rate })),
+            priorities
+          }
+        };
+      }
+      async function loadData() {
+        if (window.REPORT_DATA && Array.isArray(window.REPORT_DATA.dimensions)) {
+          return { ...buildFromReport(window.REPORT_DATA), source: "REPORT_DATA" };
+        }
+        const url = new URLSearchParams(location.search).get("report") || "report.json";
+        try {
+          const res = await fetch(url, { cache: "no-store" });
+          if (res.ok) {
+            const data = buildFromReport(await res.json());
+            if (data.dimensions.length) return { ...data, source: url };
+          }
+        } catch (err) {
+          // not served next to a report: fall through to the embedded sample
+        }
+        return { ...buildFromReport(DEMO_REPORT), source: "embedded" };
+      }
+      const DATA = await loadData();
+      const DIMENSIONS = DATA.dimensions;
+      const REPORT = DATA.report;
+
+      // ---------- stars ----------
+      const starsCv = document.querySelector("#stars");
+      const sctx = starsCv.getContext("2d");
+      let stars = [];
+      let bokeh = [];
+      function starsResize() {
+        starsCv.width = window.innerWidth;
+        starsCv.height = window.innerHeight;
+        stars = Array.from({ length: 210 }, () => ({
+          x: Math.random() * starsCv.width, y: Math.random() * starsCv.height,
+          r: Math.random() * 1.2 + 0.2, a: Math.random() * 0.5 + 0.08,
+          s: Math.random() * 1.4 + 0.3, p: Math.random() * TAU
+        }));
+        bokeh = Array.from({ length: 20 }, () => ({
+          x: Math.random() * starsCv.width, y: Math.random() * starsCv.height,
+          r: Math.random() * 30 + 12, a: Math.random() * 0.05 + 0.02,
+          vy: -(Math.random() * 0.08 + 0.02), p: Math.random() * TAU
+        }));
+      }
+      function starsRender(t) {
+        sctx.clearRect(0, 0, starsCv.width, starsCv.height);
+        for (const b of bokeh) {
+          const y = ((b.y + t * b.vy * 60) % (starsCv.height + 90) + starsCv.height + 90) % (starsCv.height + 90) - 45;
+          const g = sctx.createRadialGradient(b.x, y, 0, b.x, y, b.r);
+          const alpha = b.a * (0.7 + 0.3 * Math.sin(t * 0.5 + b.p));
+          g.addColorStop(0, "rgba(190, 170, 255, " + alpha + ")");
+          g.addColorStop(1, "rgba(120, 140, 255, 0)");
+          sctx.fillStyle = g;
+          sctx.beginPath();
+          sctx.arc(b.x, y, b.r, 0, TAU);
+          sctx.fill();
+        }
+        for (const s of stars) {
+          sctx.globalAlpha = s.a * (0.55 + 0.45 * Math.sin(t * s.s + s.p));
+          sctx.fillStyle = "#fff";
+          sctx.beginPath();
+          sctx.arc(s.x, s.y, s.r, 0, TAU);
+          sctx.fill();
+        }
+        sctx.globalAlpha = 1;
+      }
+
+      // ---------- scene ----------
+      const cv = document.querySelector("#galaxy");
+      const ctx = cv.getContext("2d");
+      let W = 0, H = 0, dpr = 1;
+      function resize() {
+        dpr = Math.min(2, window.devicePixelRatio || 1);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        cv.width = Math.round(W * dpr);
+        cv.height = Math.round(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      // golden-angle sphere shell shared by all particle planets
+      const SPHERE_POINTS = (() => {
+        const pts = [];
+        const n = 130;
+        const golden = Math.PI * (3 - Math.sqrt(5));
+        for (let i = 0; i < n; i += 1) {
+          const y = 1 - (i / (n - 1)) * 2;
+          const r = Math.sqrt(Math.max(0, 1 - y * y));
+          const theta = golden * i;
+          pts.push({ x: Math.cos(theta) * r, y, z: Math.sin(theta) * r, tw: Math.random() * TAU });
+        }
+        return pts;
+      })();
+
+      // connect nearby shell points into a constellation network (computed once)
+      const SHELL_LINKS = (() => {
+        const links = [];
+        const threshold = 0.34;
+        for (let i = 0; i < SPHERE_POINTS.length; i += 1) {
+          const a = SPHERE_POINTS[i];
+          for (let j = i + 1; j < SPHERE_POINTS.length; j += 1) {
+            const b = SPHERE_POINTS[j];
+            const dx = a.x - b.x;
+            const dy = a.y - b.y;
+            const dz = a.z - b.z;
+            if (dx * dx + dy * dy + dz * dz < threshold * threshold) {
+              links.push([i, j]);
+            }
+          }
+        }
+        return links;
+      })();
+
+      function makeParticleSprite(color) {
+        const c = document.createElement("canvas");
+        c.width = 32;
+        c.height = 32;
+        const g = c.getContext("2d");
+        const grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+        grad.addColorStop(0, "#ffffff");
+        grad.addColorStop(0.28, color);
+        grad.addColorStop(1, color + "00");
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 32, 32);
+        return c;
+      }
+
+      const planets = DIMENSIONS.map((dim, i) => ({
+        ...dim,
+        sprite: makeParticleSprite(dim.color),
+        bubbles: Array.from({ length: 3 }, (_, k) => ({
+          a: (k / 3) * TAU + i * 0.8,
+          speed: 0.45 + ((i * 3 + k) % 4) * 0.14,
+          size: 0.18 + ((i + k) % 3) * 0.05,
+          wob: Math.random() * TAU
+        })),
+        orbit: 0.32 + i * 0.115,           // orbit radius factor of min(W,H)
+        angle: (i / DIMENSIONS.length) * TAU + 0.6,
+        speed: 0.16 - i * 0.016,            // inner planets orbit faster
+        ring: i === 2                        // one planet with a ring
+      }));
+
+      const cam = { cx: 0, cy: 0, scale: 1, anchorX: 0.5, anchorY: 0.5 };
+      let mode = "tour";                    // tour | free
+      let phase = "overview";               // overview | zoomIn | hold | zoomOut | free-focus
+      let focusIndex = -1;
+      let phaseStart = 0;
+      let tourStep = -1;
+      let hoverIndex = -1;
+      let pendingFocus = -1;
+      let fadeK = 1;                 // per-planet alpha for the current frame
+
+      const HOLD = 2400;
+      const ZOOM_IN = 1000;
+      const ZOOM_OUT = 750;
+
+      function sceneCenter() {
+        return { x: W / 2, y: H / 2 };
+      }
+
+      // overview magnification: on big / wide screens the galaxy would otherwise read as tiny dots
+      function overviewScale() {
+        return Math.max(1, Math.min(1.5, Math.min(W / 1800, H / 900)));
+      }
+      // orbit field: 74% of the height (47% of the width on narrow screens), magnified on big
+      // screens but never wider than 88% of the viewport
+      function fieldSize() {
+        return Math.min(W * 0.44, Math.min(W * 0.47, H * 0.74) * overviewScale());
+      }
+
+      function planetWorld(p, t) {
+        const size = fieldSize();
+        const R = p.orbit * size;
+        const a = p.angle + t * p.speed;
+        const c = sceneCenter();
+        return {
+          x: c.x + Math.cos(a) * R,
+          y: c.y + Math.sin(a) * R * 0.42,
+          depth: Math.sin(a),
+          a
+        };
+      }
+
+      function isPresenting() {
+        return focusIndex >= 0 && (phase === "zoomIn" || phase === "hold" || phase === "free-focus");
+      }
+
+      function camTargets(t) {
+        if (isPresenting()) {
+          const p = planetWorld(planets[focusIndex], t);
+          // hero size adapts to the viewport: radius ~22% of the height, but the planet + ring
+          // (3 radii wide) must still fit the free area left of the data panel
+          const panelW = W > 900 ? Math.min(400, W * 0.88) + Math.min(64, Math.max(20, W * 0.04)) + 24 : 0;
+          // hero size: radius ~24% of the viewport height; the planet body must still clear the panel
+          const heroR = Math.max(H * 0.16, Math.min(H * 0.24, W / 2 - panelW));
+          const depthFactor = p.depth > 0 ? 1.06 : 0.9;
+          const targetScale = heroR / (planets[focusIndex].r * overviewScale() * depthFactor);
+          // dead centre of the screen; only on short viewports lift a little so the label under
+          // the planet still clears the tour dots at the bottom
+          const anchorY = Math.max(0.3, Math.min(0.5, 1 - (240 + heroR) / H));
+          return { cx: p.x, cy: p.y, scale: targetScale, anchorX: 0.5, anchorY };
+        }
+        const c = sceneCenter();
+        return { cx: c.x, cy: c.y, scale: 1, anchorX: 0.5, anchorY: 0.48 };
+      }
+
+      function lerp(a, b, k) { return a + (b - a) * k; }
+
+      function worldToScreen(x, y) {
+        return {
+          x: (x - cam.cx) * cam.scale + W * cam.anchorX,
+          y: (y - cam.cy) * cam.scale + H * cam.anchorY
+        };
+      }
+
+      // ---------- drawing ----------
+      function drawOrbit(p, t) {
+        const c = sceneCenter();
+        const size = fieldSize();
+        const R = p.orbit * size;
+        ctx.beginPath();
+        for (let i = 0; i <= 90; i += 1) {
+          const a = (i / 90) * TAU;
+          const wx = c.x + Math.cos(a) * R;
+          const wy = c.y + Math.sin(a) * R * 0.42;
+          const s = worldToScreen(wx, wy);
+          if (i === 0) ctx.moveTo(s.x, s.y);
+          else ctx.lineTo(s.x, s.y);
+        }
+        const isFocus = planets.indexOf(p) === focusIndex;
+        ctx.strokeStyle = isFocus ? "rgba(204, 255, 77, 0.3)" : "rgba(150, 170, 220, 0.1)";
+        ctx.lineWidth = isFocus ? 1.4 : 1;
+        ctx.stroke();
+      }
+
+      function drawGlassBubble(x, y, size, alpha) {
+        const g = ctx.createRadialGradient(x - size * 0.35, y - size * 0.35, size * 0.08, x, y, size);
+        g.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+        g.addColorStop(0.45, "rgba(215, 235, 255, 0.5)");
+        g.addColorStop(0.85, "rgba(150, 195, 255, 0.16)");
+        g.addColorStop(1, "rgba(130, 175, 255, 0)");
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, size, 0, TAU);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(230, 242, 255, 0.55)";
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
+        // specular highlight
+        ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+        ctx.beginPath();
+        ctx.arc(x - size * 0.32, y - size * 0.36, size * 0.18, 0, TAU);
+        ctx.fill();
+        ctx.globalAlpha = fadeK;
+      }
+
+      function drawPlanet(p, t, index) {
+        const w = planetWorld(p, t);
+        const s = worldToScreen(w.x, w.y);
+        const base = p.r * overviewScale() * cam.scale * (w.depth > 0 ? 1.06 : 0.9);
+        if (s.x < -150 || s.x > W + 150 || s.y < -150 || s.y > H + 150) return;
+        const presenting = isPresenting();
+        const focused = index === focusIndex && presenting;
+        // while the camera dives in / pulls back, neighbours fade with the zoom instead of
+        // popping in or out at hero scale
+        if (index === focusIndex) fadeK = 1;
+        else if (presenting || phase === "zoomOut") fadeK = Math.max(0, Math.min(1, (2.3 - cam.scale) / 1.0));
+        else fadeK = 1;
+        if (fadeK <= 0.01) return;
+        ctx.globalAlpha = fadeK;
+        const hovered = index === hoverIndex && mode === "free" && !focused;
+        const r = base * (hovered ? 1.08 : 1);
+
+        // soft atmosphere
+        const glowR = r * (focused ? 2.4 : 2.1);
+        const glow = ctx.createRadialGradient(s.x, s.y, r * 0.5, s.x, s.y, glowR);
+        glow.addColorStop(0, p.color + (focused ? "55" : "3d"));
+        glow.addColorStop(1, p.color + "00");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, glowR, 0, TAU);
+        ctx.fill();
+
+        // soft halo glow beneath the strand ring
+        const halo = ctx.createRadialGradient(s.x, s.y, r * 0.95, s.x, s.y, r * 1.95);
+        halo.addColorStop(0, p.color + "00");
+        halo.addColorStop(0.35, p.color + (focused ? "30" : "1a"));
+        halo.addColorStop(1, p.color + "00");
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, r * 1.95, 0, TAU);
+        ctx.fill();
+
+        // horizontal strand ring helper: far half behind, near half in front
+        function strandRingHalf(which) {
+          ctx.save();
+          ctx.translate(s.x, s.y);
+          ctx.globalCompositeOperation = "lighter";
+          ctx.lineCap = "round";
+          const strands = 6;
+          for (let k = 0; k < strands; k += 1) {
+            const off = (k - (strands - 1) / 2) * r * 0.06;
+            ctx.beginPath();
+            let started = false;
+            for (let a = 0; a <= 96; a += 1) {
+              const ang = (a / 96) * TAU;
+              const sy = Math.sin(ang);
+              const inRange = which === "far" ? sy <= 0 : sy >= 0;
+              if (!inRange) {
+                started = false;
+                continue;
+              }
+              const wob = Math.sin(ang * 3 + t * 1.6 + k * 1.7) * r * 0.07;
+              const rx = r * 1.5 + off + wob;
+              const x = Math.cos(ang) * rx;
+              const y = sy * rx * 0.3;
+              if (!started) {
+                ctx.moveTo(x, y);
+                started = true;
+              } else {
+                ctx.lineTo(x, y);
+              }
+            }
+            ctx.strokeStyle = p.color + (focused ? "aa" : "70");
+            ctx.lineWidth = Math.max(0.8, Math.min(r * 0.02, 2.4));
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // Saturn-style horizontal strand ring: far half behind the planet
+        strandRingHalf("far");
+        // far bubbles glide behind the planet
+        for (const b of p.bubbles) {
+          const ang = b.a + t * b.speed;
+          if (Math.sin(ang) > 0) continue;
+          const rx = r * 1.5 + Math.sin(t * 0.9 + b.wob) * r * 0.05;
+          drawGlassBubble(s.x + Math.cos(ang) * rx, s.y + Math.sin(ang) * rx * 0.3, Math.min(b.size * r, 30) * 0.8, 0.38);
+        }
+
+        // soft volumetric core so the particle shell reads as a sphere
+        const core = ctx.createRadialGradient(s.x - r * 0.25, s.y - r * 0.25, r * 0.1, s.x, s.y, r);
+        core.addColorStop(0, p.color + "59");
+        core.addColorStop(0.65, p.color + "26");
+        core.addColorStop(1, p.color + "00");
+        ctx.fillStyle = core;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, r, 0, TAU);
+        ctx.fill();
+
+        // 3D particle network shell: points spun around Y, connected by links
+        const spin = t * (0.5 + index * 0.055) + index * 1.3;
+        const tilt = 0.5;
+        const cosS = Math.cos(spin);
+        const sinS = Math.sin(spin);
+        const cosTl = Math.cos(tilt);
+        const sinTl = Math.sin(tilt);
+        const rotated = new Array(SPHERE_POINTS.length);
+        for (let i = 0; i < SPHERE_POINTS.length; i += 1) {
+          const pt = SPHERE_POINTS[i];
+          const x1 = pt.x * cosS + pt.z * sinS;
+          const z1 = -pt.x * sinS + pt.z * cosS;
+          const y1 = pt.y * cosTl - z1 * sinTl;
+          const z2 = pt.y * sinTl + z1 * cosTl;
+          const persp = 1 / (1 + z2 * 0.34);
+          rotated[i] = {
+            px: s.x + x1 * r * persp,
+            py: s.y + y1 * r * persp,
+            z: z2,
+            persp
+          };
+        }
+
+        // constellation links
+        ctx.save();
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = Math.max(0.5, Math.min(r / 58, 1.45) * (focused ? 1.1 : 1));
+        for (const link of SHELL_LINKS) {
+          const pa = rotated[link[0]];
+          const pb = rotated[link[1]];
+          const depth = (pa.z + pb.z) / 2;
+          const front = depth < 0;
+          ctx.globalAlpha = (front ? 0.34 : 0.1) * fadeK;
+          ctx.beginPath();
+          ctx.moveTo(pa.px, pa.py);
+          ctx.lineTo(pb.px, pb.py);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // glowing nodes (every 9th is a brighter hub)
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        for (let i = 0; i < SPHERE_POINTS.length; i += 1) {
+          const pt = SPHERE_POINTS[i];
+          const q = rotated[i];
+          const front = q.z < 0;
+          const hub = i % 8 === 0;
+          const twinkle = 0.7 + 0.3 * Math.sin(t * 2.4 + pt.tw);
+          const size = (hub ? 2.5 : 1.15) * (front ? 1 : 0.7) * q.persp * Math.min(r / 26, 3.5) * (focused ? 1.12 : 1);
+          ctx.globalAlpha = (front ? 0.95 : 0.34) * twinkle * fadeK;
+          ctx.drawImage(p.sprite, q.px - size * 2, q.py - size * 2, size * 4, size * 4);
+        }
+        ctx.restore();
+        ctx.globalAlpha = fadeK;
+
+        // near half of the strand ring passes in front of the planet
+        strandRingHalf("near");
+        // near bubbles glide in front
+        for (const b of p.bubbles) {
+          const ang = b.a + t * b.speed;
+          if (Math.sin(ang) <= 0) continue;
+          const rx = r * 1.5 + Math.sin(t * 0.9 + b.wob) * r * 0.05;
+          drawGlassBubble(s.x + Math.cos(ang) * rx, s.y + Math.sin(ang) * rx * 0.3, Math.min(b.size * r, 30) * 1.15, 0.9);
+        }
+
+        // label
+        const labelY = s.y + r + (focused ? 30 : 16 * overviewScale()) * Math.min(cam.scale, 1.4);
+        ctx.textAlign = "center";
+        ctx.globalAlpha = fadeK;
+        ctx.fillStyle = focused ? "#ffffff" : "rgba(235, 240, 255, 0.85)";
+        ctx.font = "700 " + Math.round((focused ? 17 : 12) * Math.min(cam.scale, 1.4)) + "px 'Microsoft YaHei UI', sans-serif";
+        ctx.fillText(p.name, s.x, labelY);
+        ctx.font = "600 " + Math.round((focused ? 26 : 15) * Math.min(cam.scale, 1.4)) + "px 'Barlow Condensed', sans-serif";
+        ctx.fillStyle = p.color;
+        ctx.fillText(String(p.score), s.x, labelY + (focused ? 26 : 18) * Math.min(cam.scale, 1.4));
+        ctx.globalAlpha = 1;
+      }
+
+      function shade(hex, k) {
+        const n = parseInt(hex.slice(1), 16);
+        let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+        r = Math.round(Math.max(0, Math.min(255, r * (1 + k))));
+        g = Math.round(Math.max(0, Math.min(255, g * (1 + k))));
+        b = Math.round(Math.max(0, Math.min(255, b * (1 + k))));
+        return "rgb(" + r + ", " + g + ", " + b + ")";
+      }
+
+      // ---------- panel ----------
+      const panel = document.querySelector("#panel");
+      function num(s) {
+        return (String(s).replace(/,/g, "").match(/\d+(?:\.\d+)?/g) || []).map(Number);
+      }
+      function openPanel(index) {
+        const p = planets[index];
+        document.querySelector("#pName").textContent = p.name;
+        document.querySelector("#pScore").textContent = String(p.score);
+        document.querySelector("#pStatusLabel").textContent = p.statusLabel;
+        document.querySelector("#pSummary").textContent = p.summary;
+        document.querySelector("#pWeight").textContent = "维度权重 " + Math.round(p.weight * 100) + "%";
+        const status = document.querySelector("#pStatus");
+        status.style.setProperty("--dot", p.color);
+        const wrap = document.querySelector("#pComponents");
+        wrap.innerHTML = "";
+        p.components.forEach(([name, value, ref, tone, score, weight]) => {
+          // benchmark bar: fill = current value, thin tick = reference, bright tick = top performers
+          const nums = num(ref);
+          const refV = nums[0] || 0;
+          const topV = nums[1] || refV || 1;
+          const cur = num(value)[0] || 0;
+          const max = Math.max(topV * 1.12, cur * 1.04, 1);
+          const pct = (v) => Math.max(0, Math.min(100, (v / max) * 100)).toFixed(1);
+          const row = document.createElement("div");
+          row.className = "component";
+          row.dataset.tone = tone;
+          row.innerHTML =
+            "<div class=\"component__head\"><span class=\"component__name\">" + name + "</span>" +
+              "<span class=\"component__value\">" + value + "</span></div>" +
+            "<div class=\"component__bar\"><i style=\"width:" + pct(cur) + "%\"></i>" +
+              "<i class=\"bar__tick\" style=\"left:" + pct(refV) + "%\"></i>" +
+              "<i class=\"bar__tick bar__tick--top\" style=\"left:" + pct(topV) + "%\"></i></div>" +
+            "<div class=\"component__meta\"><span class=\"component__ref\">" + ref + "</span>" +
+              "<span class=\"component__weight\">权重 " + Math.round(weight * 100) + "% · 得分 " + Number(score).toFixed(1) + "</span></div>";
+          wrap.appendChild(row);
+        });
+        const diag = document.querySelector("#pDiagnosis");
+        if (p.issue && p.issue.title) {
+          diag.hidden = false;
+          diag.dataset.priority = p.issue.priority;
+          diag.innerHTML =
+            "<div class=\"diagnosis__head\"><span class=\"diagnosis__tag\">" + p.issue.priority + "</span><span>诊断 · 下一步</span></div>" +
+            "<h3 class=\"diagnosis__title\">" + p.issue.title + "</h3>" +
+            "<p class=\"diagnosis__decision\"><b>→</b>" + p.issue.decision + "</p>" +
+            "<p class=\"diagnosis__because\">" + p.issue.because + "</p>";
+        } else {
+          diag.hidden = true;
+        }
+        panel.style.setProperty("--dot", p.color);
+        panel.classList.add("is-open");
+        document.body.classList.add("is-focused");
+      }
+      function closePanel() {
+        panel.classList.remove("is-open");
+        document.body.classList.remove("is-focused");
+      }
+
+      // ---------- tour dots ----------
+      const dotsWrap = document.querySelector("#dots");
+      const dots = planets.map((p, i) => {
+        const dot = document.createElement("button");
+        dot.className = "dot";
+        dot.type = "button";
+        dot.style.setProperty("--dot", p.color);
+        dot.setAttribute("aria-label", "查看 " + p.name);
+        dot.addEventListener("click", () => {
+          if (mode !== "free") return;
+          focusPlanet(i);
+        });
+        dotsWrap.appendChild(dot);
+        return dot;
+      });
+      function paintDots(active = focusIndex) {
+        dots.forEach((dot, i) => {
+          dot.classList.toggle("is-active", i === active);
+          dot.classList.toggle("is-done", mode === "free" ? false : i < tourStep);
+        });
+      }
+
+      function focusPlanet(index) {
+        hideVerdict();
+        if (focusIndex >= 0 && index !== focusIndex && phase !== "zoomOut") {
+          // already presenting another planet: pull back to the overview first
+          pendingFocus = index;
+          phase = "zoomOut";
+          phaseStart = performance.now();
+          closePanel();
+          paintDots(-1);
+          return;
+        }
+        focusIndex = index;
+        pendingFocus = -1;
+        phase = "free-focus";
+        phaseStart = performance.now();
+        openPanel(index);
+        paintDots();
+      }
+
+      function releaseFocus() {
+        if (focusIndex < 0) return;
+        pendingFocus = -1;
+        phase = "zoomOut";
+        phaseStart = performance.now();
+        closePanel();
+        paintDots(-1);
+      }
+
+      document.querySelector("#pBack").addEventListener("click", releaseFocus);
+      const hint = document.querySelector("#hint");
+      const skip = document.querySelector("#skip");
+      skip.addEventListener("click", () => {
+        mode = "free";
+        if (focusIndex >= 0) {
+          pendingFocus = -1;
+          phase = "zoomOut";
+          phaseStart = performance.now();
+          closePanel();
+        } else {
+          phase = "free";
+          focusIndex = -1;
+        }
+        hint.classList.add("is-visible");
+        skip.classList.remove("is-visible");
+        paintDots(phase === "zoomOut" ? -1 : focusIndex);
+      });
+
+      // ---------- verdict card (tour finale) ----------
+      const verdict = document.querySelector("#verdict");
+      function fillFunnel(el) {
+        el.innerHTML = "";
+        REPORT.funnel.forEach((step, i) => {
+          if (i > 0) {
+            const rate = document.createElement("span");
+            rate.className = "funnel__rate";
+            rate.innerHTML = step.rate + "<i>→</i>";
+            el.appendChild(rate);
+          }
+          const item = document.createElement("span");
+          item.className = "funnel__step" + (i === REPORT.funnel.length - 1 ? " funnel__step--last" : "");
+          item.innerHTML = "<small>" + step.label + "</small><strong>" + step.display + "</strong>";
+          el.appendChild(item);
+        });
+      }
+      function showVerdict() {
+        const s = REPORT.score;
+        document.querySelector("#vScore").textContent = String(s.total);
+        const delta = document.querySelector("#vDelta");
+        delta.textContent = (s.delta >= 0 ? "▲ " : "▼ ") + Math.abs(s.delta).toFixed(1);
+        delta.classList.toggle("is-down", s.delta < 0);
+        document.querySelector("#vPrev").textContent = "vs 上期 " + s.previous.toFixed(1) + " · " + s.grade;
+        document.querySelector("#vHeadline").textContent = REPORT.headline;
+        const bn = REPORT.bottleneck;
+        const bnBlock = document.querySelector("#vBottleneck");
+        bnBlock.hidden = !bn;
+        if (bn) {
+          document.querySelector("#vDecision").textContent = bn.decision;
+          document.querySelector("#vBecause").textContent = bn.because;
+        }
+        const list = document.querySelector("#vPriorities");
+        list.innerHTML = "";
+        REPORT.priorities.forEach((it) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "verdict__item";
+          btn.dataset.priority = it.priority;
+          btn.innerHTML = "<span class=\"priority__tag\">" + it.priority + "</span>" +
+            "<span class=\"verdict__itemBody\"><strong>" + it.name + " · " + it.title + "</strong>" +
+            "<span>→ " + (it.decision || "") + "</span></span>";
+          btn.addEventListener("click", () => { hideVerdict(); focusPlanet(it.index); });
+          list.appendChild(btn);
+        });
+        fillFunnel(document.querySelector("#vFunnel"));
+        verdict.classList.add("is-open");
+        document.body.classList.add("is-verdict");
+        hint.classList.remove("is-visible");
+      }
+      function hideVerdict() {
+        verdict.classList.remove("is-open");
+        document.body.classList.remove("is-verdict");
+      }
+      function dismissVerdict() {
+        hideVerdict();
+        hint.classList.add("is-visible");
+      }
+      document.querySelector("#verdictGo").addEventListener("click", dismissVerdict);
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && verdict.classList.contains("is-open")) dismissVerdict();
+      });
+      document.querySelector("#headline").addEventListener("click", () => {
+        if (mode !== "free") return;
+        if (verdict.classList.contains("is-open")) dismissVerdict();
+        else showVerdict();
+      });
+
+      // ---------- report context: headline, account, score delta, funnel, priorities ----------
+      (function fillReportContext() {
+        const acc = REPORT.account || {};
+        document.querySelector("#headline").innerHTML =
+          "<small>本期结论" + (REPORT.period ? " · " + REPORT.period : "") + "</small>" + REPORT.headline;
+        document.querySelector("#headline").title = "查看本期结论";
+        if (acc.name) document.querySelector("#whoName").textContent = acc.name;
+        if (acc.handle || acc.platform) {
+          document.querySelector("#whoMeta").textContent =
+            (acc.handle ? "@" + acc.handle : "") + (acc.platform ? " · " + acc.platform : "") + (REPORT.demo ? " · 合成示例" : "");
+        }
+        if (acc.avatar_mark) document.querySelector("#whoMark").textContent = acc.avatar_mark;
+        const d = REPORT.score.delta;
+        document.querySelector("#scoreTotal").textContent = String(REPORT.score.total);
+        const delta = document.querySelector("#scoreDelta");
+        delta.textContent = (d >= 0 ? "▲ " : "▼ ") + Math.abs(d).toFixed(1);
+        delta.classList.toggle("is-down", d < 0);
+        document.querySelector("#scorePrev").textContent = "vs 上期 " + REPORT.score.previous.toFixed(1) + " · " + REPORT.score.grade;
+        fillFunnel(document.querySelector("#funnel"));
+        const list = document.querySelector("#priorities");
+        REPORT.priorities.forEach((it) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "priority";
+          btn.dataset.priority = it.priority;
+          btn.innerHTML = "<span class=\"priority__tag\">" + it.priority + "</span>" +
+            "<span class=\"priority__name\">" + it.name + "</span>" +
+            "<span class=\"priority__title\">" + it.title + "</span>";
+          btn.addEventListener("click", () => {
+            if (mode === "tour") {
+              mode = "free";
+              skip.classList.remove("is-visible");
+            }
+            hint.classList.remove("is-visible");
+            focusPlanet(it.index);
+          });
+          list.appendChild(btn);
+        });
+        document.documentElement.dataset.reportSource = DATA.source;
+      })();
+
+      // ---------- tour sequencing ----------
+      function startTour() {
+        mode = "tour";
+        tourStep = -1;
+        phase = "overview";
+        phaseStart = performance.now();
+        skip.classList.add("is-visible");
+        paintDots();
+      }
+
+      function nextTourPhase(now) {
+        const elapsed = now - phaseStart;
+        if (phase === "overview" && elapsed > 1600) {
+          tourStep = 0;
+          focusIndex = 0;
+          phase = "zoomIn";
+          phaseStart = now;
+          openPanel(0);
+          paintDots();
+        } else if (phase === "zoomIn" && elapsed > ZOOM_IN) {
+          phase = "hold";
+          phaseStart = now;
+        } else if (phase === "hold" && elapsed > HOLD) {
+          phase = "zoomOut";
+          phaseStart = now;
+          closePanel();
+        } else if (phase === "zoomOut" && elapsed > ZOOM_OUT) {
+          if (tourStep < planets.length - 1) {
+            tourStep += 1;
+            focusIndex = tourStep;
+            phase = "zoomIn";
+            phaseStart = now;
+            openPanel(tourStep);
+            paintDots();
+          } else {
+            // tour finale: pull back to the whole galaxy and hand over the verdict
+            mode = "free";
+            phase = "free";
+            focusIndex = -1;
+            skip.classList.remove("is-visible");
+            paintDots();
+            showVerdict();
+          }
+        }
+      }
+
+      // ---------- interaction ----------
+      function planetAt(mx, my, t) {
+        let best = -1;
+        let bestDist = Infinity;
+        planets.forEach((p, i) => {
+          if (isPresenting() && i !== focusIndex) return;
+          const w = planetWorld(p, t);
+          const s = worldToScreen(w.x, w.y);
+          const r = p.r * overviewScale() * cam.scale * 1.9;
+          const d = Math.hypot(mx - s.x, my - s.y);
+          if (d < Math.max(r, 30) && d < bestDist) {
+            best = i;
+            bestDist = d;
+          }
+        });
+        return best;
+      }
+
+      cv.addEventListener("mousemove", (event) => {
+        if (mode !== "free") return;
+        const t = performance.now() / 1000;
+        hoverIndex = planetAt(event.clientX, event.clientY, t);
+        cv.style.cursor = hoverIndex >= 0 || focusIndex >= 0 ? "pointer" : "default";
+      });
+      cv.addEventListener("click", (event) => {
+        if (mode !== "free") return;
+        if (verdict.classList.contains("is-open")) {
+          dismissVerdict();
+          return;
+        }
+        const t = performance.now() / 1000;
+        const hit = planetAt(event.clientX, event.clientY, t);
+        if (hit >= 0) {
+          focusPlanet(hit);
+          hint.classList.remove("is-visible");
+        } else if (focusIndex >= 0) {
+          releaseFocus();
+        }
+      });
+
+      // ---------- demo chain: replay the whole scan -> diagnosis -> galaxy run ----------
+      const replay = document.querySelector("#replay");
+      if (new URLSearchParams(location.search).get("demo") === "1") replay.hidden = false;
+      replay.addEventListener("click", () => {
+        replay.disabled = true;
+        // the scripted-demo server restarts its scan; the scan page itself is one level up
+        fetch("/api/demo-restart", { method: "POST" }).catch(() => {}).finally(() => {
+          window.location.replace("../");
+        });
+      });
+
+      // ---------- main loop ----------
+      let lastT = 0;
+      let lastNow = 0;
+      function frame(now) {
+        const t = now / 1000;
+        lastT = t;
+        const dt = lastNow ? Math.min(0.1, (now - lastNow) / 1000) : 1 / 60;
+        lastNow = now;
+        if (mode === "tour") nextTourPhase(now);
+        if (mode === "free" && phase === "zoomOut" && now - phaseStart > ZOOM_OUT) {
+          focusIndex = -1;
+          if (pendingFocus >= 0) {
+            focusPlanet(pendingFocus);
+          } else {
+            phase = "free";
+            paintDots();
+          }
+        }
+
+        const target = camTargets(t);
+        // ease per frame at 60fps, converted to the real frame time so the camera settles
+        // in the same wall-clock time on slow as well as fast machines
+        // dive: slow cinematic ease for the first second; once settled on a planet, track it
+        // tightly so the orbiting planet stays dead centre instead of leading the camera
+        const diving = phase === "zoomIn" || (phase !== "zoomOut" && phase !== "free" && now - phaseStart < ZOOM_IN);
+        const ease = phase === "zoomOut" ? 0.06 : diving ? 0.045 : phase === "free" ? 0.09 : 0.22;
+        const k = 1 - Math.pow(1 - ease, dt * 60);
+        cam.cx = lerp(cam.cx, target.cx, k);
+        cam.cy = lerp(cam.cy, target.cy, k);
+        cam.scale = lerp(cam.scale, target.scale, k);
+        cam.anchorX = lerp(cam.anchorX, target.anchorX, k);
+        cam.anchorY = lerp(cam.anchorY, target.anchorY, k);
+
+        ctx.clearRect(0, 0, W, H);
+        starsRender(t);
+
+        // orbits behind planets (only the focused one while presenting)
+        const focusActive = isPresenting();
+        if (focusActive) {
+          drawOrbit(planets[focusIndex], t);
+        } else {
+          for (const p of planets) drawOrbit(p, t);
+        }
+
+        // draw planets back-to-front
+        const order = planets
+          .map((p, i) => ({ i, depth: planetWorld(p, t).depth }))
+          .sort((a, b) => b.depth - a.depth);
+        for (const item of order) {
+          drawPlanet(planets[item.i], t, item.i);
+        }
+
+        requestAnimationFrame(frame);
+      }
+
+      resize();
+      starsResize();
+      window.addEventListener("resize", () => { resize(); starsResize(); });
+      startTour();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
