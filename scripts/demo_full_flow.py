@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""One-command classroom demo: simulated scan -> particle stage -> 3D report.
+"""One-command classroom demo: simulated scan -> particle stage -> planet report.
 
-Uses the labelled synthetic demo dataset, so no login or real account data
-is involved. The scan progress is scripted for the stage reveal.
+Uses the labelled synthetic demo dataset, so no login or real account data is
+involved. The scan progress is scripted for the stage reveal. 重播演示 on the
+final screen (or ``POST /api/demo-restart``) replays the whole sequence.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ import argparse
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import webbrowser
 from pathlib import Path
@@ -53,16 +55,18 @@ def main() -> int:
             shutil.copy2(source, out / asset_name)
     shutil.copytree(stage_assets / "fonts", out / "fonts", dirs_exist_ok=True)
 
-    status_file = out / "status.json"
-    bridge = FlowBridge(out)
-    server = LocalFlowServer(out, bridge, preferred_port=args.port)
-    server.start()
-    print(f"[demo] live page: {server.url}", flush=True)
-    if not args.no_browser:
-        try:
-            webbrowser.open(server.url, new=1, autoraise=True)
-        except Exception as exc:
-            print(f"[demo] could not open browser automatically: {exc}", flush=True)
+    # third act: the planet overview sits next to the rendered report. The scan page follows
+    # status.json -> particle stage -> the page named by `next`; without the planet page the
+    # stage keeps its default destination, the classic full report.
+    galaxy = args.assets / "galaxy-demo.html"
+    has_galaxy = galaxy.exists()
+    if has_galaxy:
+        shutil.copy2(galaxy, report_dir / "galaxy-demo.html")
+    stage_url = (
+        "report/particle-stage.html?next=galaxy-demo.html&demo=1"
+        if has_galaxy
+        else "report/particle-stage.html?demo=1"
+    )
 
     phases = [
         ("waiting", 0, "等待账号扫码登录", "演示模式：使用合成数据，即将开始模拟扫描。", 0),
@@ -77,16 +81,38 @@ def main() -> int:
         ("complete", 100, "诊断完成", "扫描完成，正在打开最终驾驶舱。", 3),
     ]
     step_delay = max(0.4, args.scan_seconds / (len(phases) - 1))
-    try:
+
+    status_file = out / "status.json"
+    bridge = FlowBridge(out)
+    restart = threading.Event()
+
+    def play() -> None:
+        restart.clear()
         for index, (state, progress, phase, detail, step) in enumerate(phases):
-            report_url = "report/particle-stage.html" if state == "complete" else "report/particle-stage.html"
-            update_status(status_file, state, progress, phase, detail, step, report_url)
+            update_status(status_file, state, progress, phase, detail, step, stage_url)
             print(f"[demo] {progress:>3}% {phase}", flush=True)
-            if index < len(phases) - 1:
-                time.sleep(step_delay)
-        print("[demo] flow complete; report server is still running. Press Ctrl+C to stop.", flush=True)
+            if index < len(phases) - 1 and restart.wait(step_delay):
+                return  # replay requested: start again from the first phase
+
+    def run_demo() -> None:
         while True:
-            time.sleep(1)
+            play()
+            print("[demo] flow complete; 重播演示 on the final screen plays it again (Ctrl+C stops).", flush=True)
+            restart.wait()
+
+    server = LocalFlowServer(out, bridge, preferred_port=args.port, post_routes={"/api/demo-restart": restart.set})
+    server.start()
+    threading.Thread(target=run_demo, name="demo-script", daemon=True).start()
+    print(f"[demo] live page: {server.url}", flush=True)
+    if not args.no_browser:
+        try:
+            webbrowser.open(server.url, new=1, autoraise=True)
+        except Exception as exc:
+            print(f"[demo] could not open browser automatically: {exc}", flush=True)
+
+    try:
+        while True:
+            time.sleep(3600)
     except KeyboardInterrupt:
         return 130
     finally:

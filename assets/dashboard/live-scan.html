@@ -573,9 +573,28 @@
       const exportError = document.querySelector("#exportError");
       let latestProgress = 0;
       let redirected = false;
+      let firstStatus = true;       // the first polled status tells whether this page opened onto a finished run
+      let awaitingRestart = false;  // a stale "complete" can arrive before the restarted scan writes its first status
+      let replayCheck = null;
       let latestStatus = {};
       let exportGateShown = false;
       let exportBusy = false;
+
+      // A scripted-demo server can replay its scan. When this page is opened after that demo has
+      // already finished, restart the run here instead of bouncing straight to the report.
+      function replayFinishedDemo() {
+        return fetch("api/health", { cache: "no-store" })
+          .then((response) => response.json())
+          .then((health) => {
+            const actions = Array.isArray(health.actions) ? health.actions : [];
+            if (!actions.includes("/api/demo-restart")) return false;
+            return fetch("api/demo-restart", { method: "POST" }).then(() => {
+              latestProgress = 0;      // the scan starts over from 0%
+              return true;
+            });
+          })
+          .catch(() => false);
+      }
 
       function setExportError(message) {
         exportError.textContent = message || "";
@@ -612,6 +631,10 @@
       }
 
       function renderStatus(status) {
+        if (status && status.state === "complete" && awaitingRestart) return;
+        const first = firstStatus;
+        firstStatus = false;
+        if (!status || status.state !== "complete") awaitingRestart = false;
         latestStatus = status || {};
         const progress = Math.max(0, Math.min(100, Number(status.progress) || 0));
         latestProgress = Math.max(latestProgress, progress);
@@ -658,10 +681,19 @@
         if (status.state === "complete") {
           action.disabled = false;
           action.textContent = "进入最终驾驶舱";
-          if (!redirected) {
-            redirected = true;
-            const target = status.report_url || "report/particle-stage.html";
-            window.setTimeout(() => window.location.replace(target), 650);
+          if (!redirected && !replayCheck) {
+            // only a page that opened onto an already finished demo restarts it; a run watched from
+            // the start simply hands over to the report when it completes
+            replayCheck = (first ? replayFinishedDemo() : Promise.resolve(false)).then((replayed) => {
+              replayCheck = null;
+              if (replayed) {
+                awaitingRestart = true;   // the scripted scan starts over on this page
+                return;
+              }
+              redirected = true;
+              const target = latestStatus.report_url || "report/particle-stage.html";
+              window.setTimeout(() => window.location.replace(target), 650);
+            });
           }
         } else if (status.state === "error") {
           action.disabled = false;

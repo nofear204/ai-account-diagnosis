@@ -6,6 +6,7 @@ import json
 import re
 import threading
 import time
+from collections.abc import Callable
 from datetime import datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -55,6 +56,7 @@ class LocalFlowServer:
         output_dir: Path,
         bridge: FlowBridge,
         preferred_port: int = 8765,
+        post_routes: dict[str, Callable[[], None]] | None = None,
     ):
         self.output_dir = output_dir.expanduser().resolve()
         self.bridge = bridge
@@ -62,6 +64,8 @@ class LocalFlowServer:
         self.thread: threading.Thread | None = None
         self.port = 0
         self.preferred_port = preferred_port
+        # optional local actions, for example the scripted demo's replay route
+        self.post_routes = dict(post_routes or {})
 
     @property
     def url(self) -> str:
@@ -69,6 +73,7 @@ class LocalFlowServer:
 
     def start(self) -> None:
         bridge = self.bridge
+        routes = self.post_routes
 
         class Handler(SimpleHTTPRequestHandler):
             def __init__(self, *args: Any, **kwargs: Any):
@@ -97,12 +102,20 @@ class LocalFlowServer:
             def do_GET(self) -> None:  # noqa: N802
                 route = urlparse(self.path).path
                 if route == "/api/health":
-                    self._send_json(200, {"ok": True, "server": "local-flow"})
+                    payload = {"ok": True, "server": "local-flow"}
+                    if routes:
+                        payload["actions"] = sorted(routes)
+                    self._send_json(200, payload)
                     return
                 super().do_GET()
 
             def do_POST(self) -> None:  # noqa: N802
                 route = urlparse(self.path).path
+                action = routes.get(route)
+                if action is not None:
+                    action()
+                    self._send_json(200, {"ok": True})
+                    return
                 if route == "/api/skip-export":
                     bridge.skip()
                     self._send_json(200, {"ok": True, "action": "skip"})

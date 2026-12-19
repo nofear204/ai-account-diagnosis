@@ -37,6 +37,8 @@ The owner scans and completes platform verification. The entrypoint starts a loc
 
 For a visible stage demo, use `--demo-delay 2` or `4`. The flow writes `index.html`, `status.json`, and local fonts into the output directory, starts the local page server, and prints its `http://127.0.0.1:.../` address before collection begins. Open that printed address in the Codex browser and let the automation run. The page shows the real progress state, including automatic 30-day export or the in-page upload fallback, and automatically replaces itself with `report/particle-stage.html` when complete — a cinematic 3D-particle overview (rotating golden helix, glass summary cards, the account score) that auto-advances to `report/index.html?reveal=1` after about 8 seconds or on click. The final redirect skips a second scan overlay and builds the final cockpit in sequence: score first, then verdict, evidence, ranked issues and availability rows. Do not open the final report early when demonstrating the scan.
 
+For the three-act demo with no platform access, run `scripts/demo_full_flow.py --output-dir OUT --port 8773 --scan-seconds 14` (add `--no-browser` when the page is opened by hand). It diagnoses the labelled synthetic dataset, serves the live scan page from a scripted `status.json`, hands over to `report/particle-stage.html?next=galaxy-demo.html&demo=1`, and then to `report/galaxy-demo.html`, the planet overview whose guided tour ends in the verdict card. 重播演示 on that final screen posts to the local server's `/api/demo-restart` route and replays the whole sequence from the scan. The particle stage only changes its destination when `next` is given, so the owner-authorized flow still ends in `report/index.html`.
+
 1. Record the platform, account, date range, intended goal, data mode, and source list. Ask only for details that materially change the diagnosis.
 2. Create or validate one normalized account JSON file. For the supported Douyin creator-home and data-overview pair, run `scripts/normalize_douyin.py --home-snapshot HOME --overview-snapshot OVERVIEW --output account.json`. For other pages or exports, map fields into the data contract and preserve the raw evidence separately. Leave missing values `null`; do not replace missing values with zero.
    The default Douyin flow now attempts the official short-video daily export automatically and imports it before diagnosis. `scripts/import_douyin_daily.py --account account.json --export OFFICIAL.xlsx --output account-with-daily.json` remains the direct fallback/debug command. The importer merges the export as `owner_export` provenance and never invents daily followers or leads that the file does not contain.
@@ -73,6 +75,7 @@ Distribute only the Skill source and installed assets, never `~/.ai-account-diag
 - `scripts/collect_douyin_pair.py` — automatic login detection plus home and data-overview capture without a second confirmation step.
 - `scripts/douyin_export.py` — switches the authorized overview to the 30-day works range, clicks the official export, validates the downloaded workbook, and records export metadata.
 - `scripts/local_flow_server.py` — localhost-only static page server, upload validator, and skip/upload bridge for the live-scan fallback.
+- `scripts/demo_full_flow.py` — scripted synthetic scan, particle stage, and planet overview in one replayable classroom demo.
 - `scripts/run_douyin_flow.py` — default Douyin entrypoint from QR login through normalized data, diagnosis validation, and rendered report.
 - `scripts/normalize_douyin.py` — deterministic field extraction for the supported Douyin home and data-overview snapshot pair; it fails when expected labels disappear.
 - `scripts/import_douyin_daily.py` — import an official Douyin short-video daily Excel export into `daily_trend`, preserving daily plays, posts, likes, shares, comments and second-level metrics.
@@ -87,5 +90,7 @@ Distribute only the Skill source and installed assets, never `~/.ai-account-diag
 - `assets/demo/narrative.json` — example evidence-bounded classroom narrative.
 - `assets/dashboard/` — dependency-free report interface.
 - `assets/dashboard/live-scan.html` — live stage display driven by `status.json`, ending in an automatic report redirect.
+- `assets/dashboard/particle-stage.html` — the helix diagnosis overview between the scan and the report; `next` names the page it hands over to.
+- `assets/dashboard/galaxy-demo.html` — planet-overview report read from `report.json`, with an embedded labelled sample when opened standalone.
 - `assets/dashboard/setup.html` — first-run browser page with the fixed DeepSeek model, one API key field, privacy copy, loading/error/success/skip states, and reduced-motion support.
 - `assets/dashboard/vendor/` — offline ECharts 5.6.0 and echarts-liquidfill 3.1.0 builds with their Apache-2.0 and MIT license files.
