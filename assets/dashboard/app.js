@@ -452,18 +452,18 @@
     return path;
   }
 
-  function renderDailyLiquid(rows) {
+  function renderDailyBars(rows) {
     const root = $("#trendChart");
     const secondary = $("#trendSecondary");
     clear(root);
     clear(secondary);
-    root.classList.remove("is-daily-wave");
-    root.classList.add("is-liquid-wave");
-    secondary.className = "trend-secondary daily-wave-meta";
+    root.classList.remove("is-daily-wave", "is-liquid-wave");
+    root.classList.add("is-daily-bars");
+    secondary.className = "trend-secondary daily-bars-meta";
 
-    const stage = h("div", "liquid-wave-stage");
+    const stage = h("div", "daily-bars-stage");
     stage.setAttribute("role", "img");
-    stage.setAttribute("aria-label", "30天逐日播放量液态海浪图");
+    stage.setAttribute("aria-label", "30天逐日播放量矩形柱图");
     root.appendChild(stage);
 
     const values = rows.map((row) => Math.max(0, row.views));
@@ -475,15 +475,8 @@
     const logRange = logMax - logMin;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const motionAudit = document.body.classList.contains("motion-audit");
-    const colors = [
-      "rgba(204, 255, 77, 0.34)",
-      "rgba(119, 230, 212, 0.16)",
-      "rgba(17, 56, 49, 0.88)"
-    ];
-    const liquidData = (value) => [value, value - 0.035, value - 0.07].map((level, index) => ({
-      value: Math.max(0.008, Math.min(1, level)),
-      itemStyle: { color: colors[index], opacity: 1 }
-    }));
+    const instantMode = new URLSearchParams(window.location.search).get("instant") === "1";
+    const settled = reducedMotion || motionAudit || instantMode;
     // Blend day rank with log magnitude so all 30 days remain visually distinct.
     const levelFor = (row) => {
       if (uniqueValues.length <= 1) return 0.58;
@@ -494,38 +487,57 @@
       const relative = 0.55 * rankRelative + 0.45 * Math.sqrt(Math.max(0, logRelative));
       return Math.max(0.16, Math.min(1, 0.16 + 0.84 * relative));
     };
+    const barData = (visibleThrough) => rows.map((row, index) => ({
+      value: index <= visibleThrough ? levelFor(row) : 0,
+      itemStyle: {
+        color: index === visibleThrough ? "#ccff4d" : "rgba(119, 230, 212, 0.58)",
+        borderRadius: 0
+      }
+    }));
+    const dateLabels = rows.map((row) => formatDate(row.date).slice(5));
     const chart = window.echarts.init(stage, null, { renderer: "canvas" });
     chart.setOption({
       backgroundColor: "transparent",
       animationDuration: 0,
-      animationDurationUpdate: reducedMotion || motionAudit ? 0 : 75,
-      animationEasingUpdate: "linear",
+      animationDurationUpdate: settled ? 0 : 140,
+      animationEasingUpdate: "cubicOut",
+      grid: { left: 18, right: 18, top: 14, bottom: 34, containLabel: false },
+      xAxis: {
+        type: "category",
+        data: dateLabels,
+        axisLine: { lineStyle: { color: "rgba(245, 245, 245, 0.16)" } },
+        axisTick: { show: false },
+        axisLabel: {
+          color: "#858585",
+          fontFamily: "Barlow Condensed",
+          fontSize: 11,
+          interval: (index) => index === 0 || index === rows.length - 1 || index === Math.floor(rows.length / 2)
+        },
+        splitLine: { show: false }
+      },
+      yAxis: { type: "value", min: 0, max: 1, show: false },
       series: [{
-        id: "dailyOcean",
-        type: "liquidFill",
-        shape: "container",
-        data: liquidData(levelFor(rows[0])),
-        color: colors,
-        outline: { show: false },
-        backgroundStyle: { color: "rgba(8, 8, 8, 0.16)" },
+        id: "dailyBars",
+        type: "bar",
+        barWidth: "62%",
+        barCategoryGap: "18%",
+        data: barData(settled ? rows.length - 1 : 0),
+        itemStyle: { borderRadius: 0 },
+        animationDuration: 0,
+        animationDurationUpdate: settled ? 0 : 140,
+        animationEasingUpdate: "cubicOut",
         label: { show: false },
-        amplitude: "4.8%",
-        waveLength: "27%",
-        phase: "auto",
-        period: (value, index) => 5200 + index * 1200,
-        direction: "right",
-        waveAnimation: !reducedMotion && !motionAudit,
         emphasis: { disabled: true }
       }]
     });
 
-    setText("trendTitle", "30天液态海浪");
-    setText("trendSubtitle", "按30天相对水位放大差异 · 双层波浪实时起伏");
+    setText("trendTitle", "30天矩形柱");
+    setText("trendSubtitle", "按30天相对柱高放大差异 · 逐日生长");
     setText("trendCalloutLabel", "最近一天播放");
     setText("trendLastViews", formatInteger(rows.at(-1).views));
 
-    const readout = h("div", "daily-wave-readout");
-    const dateBlock = h("div", "daily-wave-date");
+    const readout = h("div", "daily-bars-readout");
+    const dateBlock = h("div", "daily-bars-date");
     const dateValue = h("strong", "", formatDate(rows[0].date));
     const dayCounter = h("small", "", `DAY 01 / ${rows.length}`);
     addChildren(dateBlock, [h("span", "", "回放日期"), dateValue, dayCounter]);
@@ -546,17 +558,17 @@
     ];
     readout.appendChild(dateBlock);
     statBlocks.forEach(([label, value]) => {
-      const block = h("div", "daily-wave-stat");
+      const block = h("div", "daily-bars-stat");
       block.appendChild(h("span", "", label));
       block.appendChild(value);
       readout.appendChild(block);
     });
 
-    const controls = h("div", "daily-wave-controls");
-    const progressTrack = h("div", "daily-wave-progress");
+    const controls = h("div", "daily-bars-controls");
+    const progressTrack = h("div", "daily-bars-progress");
     const progressFill = h("span");
     progressTrack.appendChild(progressFill);
-    const replay = h("button", "button button--outline daily-wave-replay", "重播 30 天");
+    const replay = h("button", "button button--outline daily-bars-replay", "重播 30 天");
     replay.type = "button";
     addChildren(controls, [progressTrack, replay]);
     addChildren(secondary, [readout, controls]);
@@ -572,7 +584,7 @@
       statBlocks[0][1].textContent = dailyValue(row.views);
       statBlocks[1][1].textContent = dailyValue(row[secondaryKey], secondaryPrefix);
       statBlocks[2][1].textContent = dailyValue(row[tertiaryKey]);
-      chart.setOption({ series: [{ id: "dailyOcean", data: liquidData(levelFor(row)) }] });
+      chart.setOption({ series: [{ id: "dailyBars", data: barData(index) }] });
     }
 
     function finish() {
@@ -622,12 +634,8 @@
       window.addEventListener("resize", () => chart.resize());
     }
 
-    if (reducedMotion || motionAudit) {
-      if (reducedMotion) finish();
-      else {
-        updateReadout(0);
-        progressFill.style.transform = "scaleX(0)";
-      }
+    if (settled) {
+      finish();
       return;
     }
 
@@ -888,16 +896,16 @@
     if (dailyRows.length >= 7) {
       if (window.echarts) {
         try {
-          renderDailyLiquid(dailyRows);
+          renderDailyBars(dailyRows);
           return;
         } catch (error) {
-          root.classList.remove("is-liquid-wave");
+          root.classList.remove("is-daily-bars");
         }
       }
-      renderDailyWave(dailyRows);
+      root.appendChild(h("p", "panel-note", "图表组件未加载，暂时无法显示30天矩形柱。"));
       return;
     }
-    root.classList.remove("is-daily-wave", "is-liquid-wave");
+    root.classList.remove("is-daily-wave", "is-liquid-wave", "is-daily-bars");
     $("#trendSecondary").className = "trend-secondary";
     const rows = (report.trend || []).filter((row) => numberValue(row.views) !== null);
     if (!rows.length) {

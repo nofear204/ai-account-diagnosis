@@ -1957,6 +1957,119 @@ body.is-ready:not(.is-instant) .analytics-grid[data-active] > [data-evidence-pan
   white-space: nowrap;
 }
 
+.trend-chart.is-daily-bars {
+  min-height: 300px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #050505;
+}
+
+.daily-bars-stage {
+  width: 100%;
+  height: 300px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #050505;
+}
+
+.daily-bars-stage canvas {
+  border-radius: 10px;
+}
+
+.trend-secondary.daily-bars-meta {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.daily-bars-readout {
+  display: grid;
+  grid-template-columns: 1.25fr repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.daily-bars-date,
+.daily-bars-stat {
+  display: grid;
+  min-width: 0;
+  padding: 13px 14px;
+}
+
+.daily-bars-date,
+.daily-bars-stat + .daily-bars-stat,
+.daily-bars-date + .daily-bars-stat {
+  border-left: 1px solid var(--line);
+}
+
+.daily-bars-date {
+  border-left: 0;
+}
+
+.daily-bars-date span,
+.daily-bars-stat span {
+  color: var(--faint);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.daily-bars-date strong,
+.daily-bars-stat strong {
+  margin-top: 4px;
+  font-family: var(--number);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.daily-bars-date strong {
+  color: var(--text);
+}
+
+.daily-bars-stat strong {
+  color: var(--lime);
+}
+
+.daily-bars-date small {
+  margin-top: 4px;
+  color: var(--mint);
+  font-family: var(--number);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+
+.daily-bars-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.daily-bars-progress {
+  height: 4px;
+  flex: 1;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-3);
+}
+
+.daily-bars-progress span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--lime);
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+.daily-bars-replay {
+  min-height: 36px;
+  padding: 7px 12px;
+  white-space: nowrap;
+}
+
 .trend-secondary {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
