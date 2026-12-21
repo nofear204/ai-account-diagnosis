@@ -74,8 +74,14 @@ def main() -> int:
     parser.add_argument(
         "--max-work-details",
         type=int,
-        default=30,
-        help="recent work detail pages to expand after account overview (default: 30; 0 disables)",
+        default=6,
+        help="work detail pages to expand after account overview (default: 6; 0 disables)",
+    )
+    parser.add_argument(
+        "--work-selection",
+        choices=("top", "recent"),
+        default="top",
+        help="choose the highest-play works (default: top) or the newest works (recent)",
     )
     parser.add_argument(
         "--reuse-raw",
@@ -215,6 +221,8 @@ def main() -> int:
                 str(status_file),
                 "--max-work-details",
                 str(args.max_work_details),
+                "--work-selection",
+                str(args.work_selection),
             ]
             if args.browser:
                 collect.extend(["--browser", str(args.browser)])

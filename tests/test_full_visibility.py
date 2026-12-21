@@ -9,6 +9,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from diagnose import build_report  # noqa: E402
+from collect_douyin_pair import (  # noqa: E402
+    _home_ready,
+    _overview_ready,
+    _select_work_indexes,
+    is_logged_in,
+)
 from normalize_douyin import build_account  # noqa: E402
 
 
@@ -30,6 +36,40 @@ def snapshot(role: str, text: str, **extra) -> dict:
 
 
 class FullVisibilityTests(unittest.TestCase):
+    def test_login_and_empty_dashboard_readiness_do_not_depend_on_sidebar_wording(self) -> None:
+        home = {
+            "visible_text": "账号总览\n统计周期\n近7日暂无作品\n播放量 0",
+            "controls": [],
+            "charts": [],
+        }
+        self.assertTrue(is_logged_in("https://creator.douyin.com/creator-micro/home", home))
+        self.assertTrue(_home_ready("https://creator.douyin.com/creator-micro/home", home))
+        overview = {
+            "visible_text": "数据总览\n统计周期：2026-12-01 至 2026-12-07\n总粉丝量\n0\n平均播放时长\n0s",
+            "controls": [],
+            "charts": [],
+        }
+        self.assertTrue(
+            _overview_ready(
+                "https://creator.douyin.com/creator-micro/data-center/operation",
+                overview,
+            )
+        )
+
+    def test_top_six_work_selection_prefers_most_played(self) -> None:
+        cards = [
+            {"index": 0, "views": 100},
+            {"index": 1, "views": None},
+            {"index": 2, "views": 500},
+            {"index": 3, "views": 200},
+            {"index": 4, "views": 50},
+            {"index": 5, "views": 300},
+            {"index": 6, "views": 400},
+            {"index": 7, "views": 700},
+        ]
+        self.assertEqual(_select_work_indexes(cards, 6, "top"), [7, 2, 6, 5, 3, 0])
+        self.assertEqual(_select_work_indexes(cards, 6, "recent"), [0, 1, 2, 3, 4, 5])
+
     def setUp(self) -> None:
         self.home = snapshot(
             "creator_home",

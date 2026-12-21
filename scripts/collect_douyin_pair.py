@@ -40,7 +40,7 @@ def is_logged_in(url: str, snapshot: dict[str, Any] | None) -> bool:
     if "/creator-micro/" not in url or not snapshot:
         return False
     text = str(snapshot.get("visible_text") or "")
-    return "数据中心" in text and not LOGIN_MARKERS.search(text)
+    return not LOGIN_MARKERS.search(text) and not ACCESS_MARKERS.search(text)
 
 
 def wait_for_page(
@@ -49,25 +49,63 @@ def wait_for_page(
     timeout: int,
     predicate: Callable[[str, dict[str, Any] | None], bool],
     allow_login_wait: bool = False,
+    navigate_after_stall: str | None = None,
 ) -> dict[str, Any]:
-    deadline = time.monotonic() + timeout
+    started = time.monotonic()
+    deadline = started + timeout
     last_notice = 0.0
+    last_url = ""
+    last_flags = ""
+    stalled_navigation_attempted = False
     while time.monotonic() < deadline:
         url, snapshot = current_state(tab)
         text = str((snapshot or {}).get("visible_text") or "")
+        last_url = url
+        last_flags = (
+            f"snapshot={'yes' if snapshot else 'no'}, "
+            f"login_marker={bool(LOGIN_MARKERS.search(text))}, "
+            f"access_marker={bool(ACCESS_MARKERS.search(text))}, "
+            f"text_chars={len(text)}"
+        )
         logged_in_ui = "/creator-micro/" in url and not LOGIN_MARKERS.search(text)
         if logged_in_ui and ACCESS_MARKERS.search(text):
             raise RuntimeError("verification or access-warning marker found; stop and use an official export")
         if snapshot and predicate(url, snapshot):
             return snapshot
+        if (
+            navigate_after_stall
+            and not stalled_navigation_attempted
+            and time.monotonic() - started >= 45
+            and "/creator-micro/" not in url
+            and not LOGIN_MARKERS.search(text)
+        ):
+            stalled_navigation_attempted = True
+            print(
+                f"[auto] QR page no longer shows login markers at {url or '(empty)'}; opening creator home once.",
+                flush=True,
+            )
+            try:
+                tab.get(navigate_after_stall)
+            except Exception:
+                pass
+            time.sleep(1.5)
+            continue
         now = time.monotonic()
         if now - last_notice >= 8:
-            print(f"[auto] waiting for {label}...", flush=True)
+            print(
+                f"[auto] waiting for {label}... url={url or '(empty)'} {last_flags}",
+                flush=True,
+            )
             last_notice = now
         time.sleep(1)
     if allow_login_wait:
-        raise TimeoutError(f"timed out waiting for {label}; QR login may not have completed")
-    raise TimeoutError(f"timed out waiting for {label}")
+        raise TimeoutError(
+            f"timed out waiting for {label}; QR login may not have completed; "
+            f"last_url={last_url or '(empty)'}; {last_flags}"
+        )
+    raise TimeoutError(
+        f"timed out waiting for {label}; last_url={last_url or '(empty)'}; {last_flags}"
+    )
 
 
 def save_snapshot(
@@ -298,6 +336,79 @@ return Array.from(document.querySelectorAll('[class*="creator-work-card__title"]
         return 0
 
 
+def _work_card_summaries(tab: Any) -> list[dict[str, Any]]:
+    try:
+        result = tab.run_js(
+            r"""
+const clean = (value) => (value || '').replace(/\s+/g, ' ').trim();
+const parseCount = (value) => {
+  if (!value || value === '-') return null;
+  const raw = value.replace(/,/g, '').trim();
+  if (raw.endsWith('万')) return Math.round(parseFloat(raw.slice(0, -1)) * 10000);
+  if (raw.endsWith('亿')) return Math.round(parseFloat(raw.slice(0, -1)) * 100000000);
+  const parsed = Number(raw.replace(/[^\d.]/g, ''));
+  return Number.isFinite(parsed) ? parsed : null;
+};
+const nodes = Array.from(document.querySelectorAll('[class*="creator-work-card__title"]')).filter((el) => {
+  const rect = el.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0 && !el.disabled;
+});
+return nodes.map((el, index) => {
+  const card = el.closest('article') || el.closest('[class*="creator-work-card"]') || el.parentElement;
+  const text = clean(card && card.innerText ? card.innerText : '');
+  const match = text.match(/播放\s*([0-9,.]+万?|[0-9,.]+亿|-)/);
+  return {
+    index,
+    title: clean(el.innerText || el.textContent || ''),
+    views: match ? parseCount(match[1]) : null
+  };
+});
+"""
+        )
+        return result if isinstance(result, list) else []
+    except Exception:
+        return []
+
+
+def _select_work_indexes(
+    cards: list[dict[str, Any]],
+    limit: int,
+    selection: str,
+) -> list[int]:
+    count = min(max(0, int(limit)), len(cards))
+    if count == 0:
+        return []
+    if selection == "top":
+        numeric = [
+            index
+            for index in range(len(cards))
+            if isinstance(cards[index].get("views"), (int, float))
+        ]
+        candidates = numeric or list(range(len(cards)))
+        return sorted(
+            candidates,
+            key=lambda index: (
+                -float(cards[index].get("views") or 0),
+                index,
+            ),
+        )[:count]
+    return list(range(count))
+
+
+def _home_ready(url: str, snapshot: dict[str, Any] | None) -> bool:
+    text = str((snapshot or {}).get("visible_text") or "")
+    if "/creator-micro/home" not in url or not is_logged_in(url, snapshot):
+        return False
+    has_metric_shell = "统计周期" in text and any(
+        marker in text for marker in ("播放量", "账号总览", "最近作品")
+    )
+    has_empty_state = any(
+        marker in text
+        for marker in ("暂无作品", "七日暂无作品", "近7日暂无作品", "没有作品", "暂无数据")
+    )
+    return has_metric_shell or has_empty_state
+
+
 def _overview_ready(url: str, snapshot: dict[str, Any] | None) -> bool:
     text = str((snapshot or {}).get("visible_text") or "")
     return (
@@ -315,7 +426,8 @@ def collect_supplemental_evidence(
     tab: Any,
     raw_dir: Path,
     timeout: int,
-    max_work_details: int = 12,
+    max_work_details: int = 6,
+    work_selection: str = "top",
     status_file: Path | None = None,
 ) -> int:
     """Read every reachable visible account module and recent work-analysis tab.
@@ -428,12 +540,19 @@ def collect_supplemental_evidence(
     )
     captured += 1
     list_url = str(list_snapshot.get("url") or tab.url or "")
-    cards = _work_card_count(tab)
-    limit = max(0, min(cards, int(max_work_details)))
+    card_summaries = _work_card_summaries(tab)
+    if not card_summaries:
+        card_summaries = [
+            {"index": index, "views": None, "title": ""}
+            for index in range(_work_card_count(tab))
+        ]
+    selected_indexes = _select_work_indexes(card_summaries, int(max_work_details), work_selection)
+    limit = len(selected_indexes)
     if not limit:
         return captured
+    selection_label = "播放量最高的" if work_selection == "top" else "最近的"
 
-    for index in range(limit):
+    for position, index in enumerate(selected_indexes):
         tabs_before = {item.tab_id for item in browser.get_tabs()}
         title = _click_work_title(tab, index)
         if not title:
@@ -466,9 +585,10 @@ def collect_supplemental_evidence(
                 "work_title": title,
                 "parent_url": list_url,
             }
+            work_number = position + 1
             _capture_section(
                 detail,
-                sections_dir / f"work_{index + 1:02d}_overview.json",
+                sections_dir / f"work_{work_number:02d}_overview.json",
                 detail_url,
                 "work_detail_overview",
                 {**base_extra, "trigger": "总览"},
@@ -485,7 +605,7 @@ def collect_supplemental_evidence(
                 time.sleep(1.5 if slug != "comments" else 1.1)
                 _capture_section(
                     detail,
-                    sections_dir / f"work_{index + 1:02d}_{slug}.json",
+                    sections_dir / f"work_{work_number:02d}_{slug}.json",
                     detail_url,
                     f"work_detail_{slug}",
                     {**base_extra, "trigger": tab_name},
@@ -496,7 +616,7 @@ def collect_supplemental_evidence(
                 "scanning",
                 70,
                 "正在读取作品明细",
-                f"已展开 {index + 1}/{limit} 条作品的总览、流量来源与观众画像。",
+                f"已展开 {work_number}/{limit} 条{selection_label}作品的总览、流量来源与观众画像。",
                 1,
             )
         finally:
@@ -551,7 +671,8 @@ def collect_pair(
     demo_delay: float = 0.0,
     status_file: Path | None = None,
     auto_export: bool = True,
-    max_work_details: int = 30,
+    max_work_details: int = 6,
+    work_selection: str = "top",
 ) -> tuple[Path, Path]:
     try:
         from DrissionPage import Chromium, ChromiumOptions
@@ -576,6 +697,7 @@ def collect_pair(
     options.set_argument("--no-default-browser-check")
     options.set_argument("--disable-features", "msEdgeFirstRunExperience,msEdgeFRE,PrivacySandboxSettings4")
     options.set_argument("--disable-sync")
+    options.set_argument("--window-size", "1440,960")
 
     update_status(status_file, "waiting", 0, "等待账号扫码登录", "在 Edge 中扫码并在手机上确认，登录完成后会自动开始扫描。", 0)
     print("[auto] Edge opened. Scan the QR code and confirm on the phone; no further confirmation is required.", flush=True)
@@ -589,6 +711,7 @@ def collect_pair(
             timeout,
             lambda url, snapshot: is_logged_in(url, snapshot),
             allow_login_wait=True,
+            navigate_after_stall=HOME_URL,
         )
         print("[auto] login detected; opening creator home.", flush=True)
         update_status(status_file, "scanning", 18, "正在建立账号信号图谱", "已识别账号登录，读取创作者中心首页。", 0)
@@ -600,13 +723,7 @@ def collect_pair(
             tab,
             "creator home",
             min(timeout, 90),
-            lambda url, snapshot: (
-                "/creator-micro/home" in url
-                and is_logged_in(url, snapshot)
-                and "统计周期" in str(snapshot.get("visible_text") or "")
-                and "较前7日" in str(snapshot.get("visible_text") or "")
-                and ("账号总览" in str(snapshot.get("visible_text") or "") or "最近作品" in str(snapshot.get("visible_text") or ""))
-            ),
+            _home_ready,
         )
         home_path = raw_dir / "home.json"
         save_snapshot(home_path, HOME_URL, home, "creator_home")
@@ -620,18 +737,7 @@ def collect_pair(
             tab,
             "data overview",
             min(timeout, 90),
-            lambda url, snapshot: (
-                "/data-center/" in url
-                and is_logged_in(url, snapshot)
-                and all(
-                    marker in str(snapshot.get("visible_text") or "")
-                    for marker in ("数据总览", "统计周期", "播放量", "总播放量", "总粉丝量", "平均播放时长")
-                )
-                and (
-                    "7日新增播放量" in str(snapshot.get("visible_text") or "")
-                    or "七日内暂无作品" in str(snapshot.get("visible_text") or "")
-                )
-            ),
+            _overview_ready,
         )
         overview_path = raw_dir / "overview.json"
         save_snapshot(overview_path, OVERVIEW_URL, overview, "data_overview")
@@ -680,6 +786,7 @@ def collect_pair(
                     raw_dir,
                     timeout,
                     max_work_details=max_work_details,
+                    work_selection=work_selection,
                     status_file=status_file,
                 )
                 print(
@@ -722,7 +829,8 @@ def main() -> int:
     parser.add_argument("--demo-delay", type=float, default=0.0)
     parser.add_argument("--status-file", type=Path)
     parser.add_argument("--no-auto-export", action="store_true")
-    parser.add_argument("--max-work-details", type=int, default=30)
+    parser.add_argument("--max-work-details", type=int, default=6)
+    parser.add_argument("--work-selection", choices=("top", "recent"), default="top")
     args = parser.parse_args()
     collect_pair(
         args.profile,
@@ -733,6 +841,7 @@ def main() -> int:
         args.status_file,
         auto_export=not args.no_auto_export,
         max_work_details=args.max_work_details,
+        work_selection=args.work_selection,
     )
     return 0
 
