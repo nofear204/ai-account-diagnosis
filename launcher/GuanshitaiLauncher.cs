@@ -836,7 +836,8 @@ namespace GuanshitaiLauncher
         private readonly string scriptPath;
         private readonly string documentsRoot;
         private readonly string logsDir;
-        private readonly string profileDir;
+        private readonly string profilesRoot;
+        private string profileDir;
         private readonly object logLock = new object();
         private readonly object processLock = new object();
         private readonly System.Windows.Forms.Timer statusTimer;
@@ -904,7 +905,7 @@ namespace GuanshitaiLauncher
                 ? Path.Combine(documentsDir, "Guanshitai")
                 : Path.GetFullPath(dataOverride);
             logsDir = Path.Combine(localAppData, "Guanshitai", "logs");
-            profileDir = Path.Combine(localAppData, "Guanshitai", "browser-profile", "douyin");
+            profilesRoot = Path.Combine(localAppData, "Guanshitai", "browser-profiles");
 
             Text = "观势台";
             ClientSize = new Size(840, 610);
@@ -1041,7 +1042,7 @@ namespace GuanshitaiLauncher
             Controls.Add(logButton);
 
             Label footer = new Label();
-            footer.Text = "首次运行会先打开 DeepSeek 配置页；账号扫码、30 天数据导出与最终报告会自动衔接。";
+            footer.Text = "首次运行先填写 DeepSeek Key；每轮诊断使用全新浏览器会话，切换账号会重新扫码。";
             footer.Font = footerFont;
             footer.ForeColor = Palette.Faint;
             footer.AutoSize = true;
@@ -1258,8 +1259,14 @@ namespace GuanshitaiLauncher
         {
             Directory.CreateDirectory(documentsRoot);
             Directory.CreateDirectory(logsDir);
-            Directory.CreateDirectory(profileDir);
             string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            StopCompletedFlowProcess();
+            profileDir = Path.Combine(
+                profilesRoot,
+                "run-" + stamp + "-" + Guid.NewGuid().ToString("N").Substring(0, 8)
+            );
+            Directory.CreateDirectory(profileDir);
+            CleanupOtherProfiles();
             currentRunDir = Path.Combine(documentsRoot, stamp);
             currentLogPath = Path.Combine(logsDir, "launcher-" + stamp + ".log");
             Directory.CreateDirectory(currentRunDir);
@@ -1385,6 +1392,89 @@ namespace GuanshitaiLauncher
                 AppendLog("启动失败：" + ex);
                 isRunning = false;
                 SetError("无法启动诊断", ex.Message + " 请查看运行日志。");
+            }
+        }
+
+        private void StopCompletedFlowProcess()
+        {
+            if (!isRunning && flowProcess != null)
+            {
+                try
+                {
+                    flowProcess.Exited -= FlowProcessExited;
+                }
+                catch
+                {
+                }
+                try
+                {
+                    if (jobHandle != IntPtr.Zero)
+                    {
+                        TerminateJobObject(jobHandle, 1);
+                    }
+                    else if (!flowProcess.HasExited)
+                    {
+                        KillProcessTree(flowProcess.Id);
+                    }
+                }
+                catch
+                {
+                }
+                try
+                {
+                    flowProcess.WaitForExit(1500);
+                }
+                catch
+                {
+                }
+                try
+                {
+                    flowProcess.Dispose();
+                }
+                catch
+                {
+                }
+                flowProcess = null;
+                if (jobHandle != IntPtr.Zero)
+                {
+                    CloseHandle(jobHandle);
+                    jobHandle = IntPtr.Zero;
+                }
+            }
+        }
+
+        private void CleanupOtherProfiles()
+        {
+            if (string.IsNullOrEmpty(profilesRoot) || !Directory.Exists(profilesRoot))
+            {
+                return;
+            }
+            try
+            {
+                string root = Path.GetFullPath(profilesRoot).TrimEnd('\\');
+                foreach (string directory in Directory.GetDirectories(profilesRoot, "run-*"))
+                {
+                    string target = Path.GetFullPath(directory).TrimEnd('\\');
+                    if (string.Equals(target, Path.GetFullPath(profileDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+                    if (!target.StartsWith(root + "\\", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+                    try
+                    {
+                        Directory.Delete(target, true);
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                AppendLog("旧扫码会话清理失败：" + ex.Message);
             }
         }
 
@@ -1643,7 +1733,7 @@ namespace GuanshitaiLauncher
             {
                 reportUrl = stageUrl.TrimEnd('/') + "/report/index.html?reveal=1";
             }
-            primaryButton.Text = "再次诊断";
+            primaryButton.Text = "扫描新账号";
             primaryButton.Danger = false;
             primaryButton.Enabled = true;
             reportButton.Enabled = true;
@@ -1652,7 +1742,7 @@ namespace GuanshitaiLauncher
             UpdateVisual(
                 "诊断完成",
                 "账号报告已经生成",
-                "最终驾驶舱会在浏览器中自动打开；也可以随时从“打开最近报告”再次进入。",
+                "最终驾驶舱已打开；点击“扫描新账号”会换用全新浏览器会话并重新扫码，DeepSeek 配置保持不变。",
                 100,
                 3,
                 Palette.Mint
