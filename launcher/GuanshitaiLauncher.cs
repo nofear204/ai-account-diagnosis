@@ -937,8 +937,27 @@ namespace GuanshitaiLauncher
             statusTimer.Tick += StatusTimerTick;
 
             ResetToReady();
-            string latest = FindLatestReport();
-            reportButton.Enabled = !string.IsNullOrEmpty(latest);
+            bool needsRecovery;
+            string latestRun = FindLatestActionableRun(out needsRecovery);
+            if (!string.IsNullOrEmpty(latestRun))
+            {
+                reportButton.Enabled = true;
+                if (needsRecovery)
+                {
+                    currentRunDir = latestRun;
+                    recoveryDir = latestRun;
+                    lastProgress = 71;
+                    reportButton.Text = "复用原始数据";
+                    UpdateVisual(
+                        "发现已采集数据",
+                        "可复用原始数据",
+                        "上次采集的快照仍保存在本机，无需重新扫码；点击“复用原始数据”直接生成诊断报告。",
+                        71,
+                        2,
+                        Palette.Lime
+                    );
+                }
+            }
         }
 
         private void BuildUi()
@@ -2136,6 +2155,38 @@ namespace GuanshitaiLauncher
                     if (File.Exists(candidate))
                     {
                         return candidate;
+                    }
+                }
+            }
+            catch
+            {
+            }
+            return null;
+        }
+
+        private string FindLatestActionableRun(out bool needsRecovery)
+        {
+            needsRecovery = false;
+            if (!Directory.Exists(documentsRoot))
+            {
+                return null;
+            }
+            try
+            {
+                string[] directories = Directory.GetDirectories(documentsRoot);
+                Array.Sort(directories);
+                Array.Reverse(directories);
+                for (int i = 0; i < directories.Length; i++)
+                {
+                    string report = Path.Combine(directories[i], "report", "index.html");
+                    if (File.Exists(report))
+                    {
+                        return directories[i];
+                    }
+                    if (HasReusableRaw(directories[i]))
+                    {
+                        needsRecovery = true;
+                        return directories[i];
                     }
                 }
             }
