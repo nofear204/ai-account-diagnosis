@@ -84,6 +84,9 @@ def run(
     status_file: Path | None = None,
     error_grace_seconds: float = 1.5,
 ) -> None:
+    child_env = os.environ.copy()
+    child_env["PYTHONUTF8"] = "1"
+    child_env["PYTHONIOENCODING"] = "utf-8"
     process = subprocess.Popen(
         command,
         stdout=subprocess.PIPE,
@@ -91,12 +94,21 @@ def run(
         text=True,
         encoding="utf-8",
         errors="replace",
+        env=child_env,
     )
     tail: list[str] = []
     if process.stdout is not None:
         try:
             for line in process.stdout:
-                print(line, end="", flush=True)
+                try:
+                    print(line, end="", flush=True)
+                except UnicodeEncodeError:
+                    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
+                    safe_line = line.encode(encoding, errors="replace").decode(
+                        encoding,
+                        errors="replace",
+                    )
+                    print(safe_line, end="", flush=True)
                 cleaned = line.strip()
                 if cleaned:
                     tail.append(cleaned)

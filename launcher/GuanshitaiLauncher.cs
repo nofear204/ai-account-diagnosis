@@ -869,6 +869,8 @@ namespace GuanshitaiLauncher
         private string currentLogPath;
         private string stageUrl;
         private string reportUrl;
+        private string recoveryDir;
+        private bool reuseRawRun;
         private int lastProgress;
         private string lastState;
         private string lastPhase;
@@ -1076,7 +1078,7 @@ namespace GuanshitaiLauncher
         private void WireEvents()
         {
             primaryButton.Click += PrimaryButtonClick;
-            reportButton.Click += delegate { OpenReport(); };
+            reportButton.Click += ReportButtonClick;
             recordsButton.Click += delegate { OpenRecords(); };
             logButton.Click += delegate { OpenLog(); };
             minimizeButton.Click += delegate { WindowState = FormWindowState.Minimized; };
@@ -1261,6 +1263,9 @@ namespace GuanshitaiLauncher
             Directory.CreateDirectory(logsDir);
             string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
             StopCompletedFlowProcess();
+            recoveryDir = null;
+            reuseRawRun = false;
+            reportButton.Text = "打开最近报告";
             profileDir = Path.Combine(
                 profilesRoot,
                 "run-" + stamp + "-" + Guid.NewGuid().ToString("N").Substring(0, 8)
@@ -1332,14 +1337,19 @@ namespace GuanshitaiLauncher
             });
         }
 
-        private void LaunchFlowProcess()
+        private void LaunchFlowProcess(bool reuseRaw = false)
         {
-            ProcessStartInfo info = PythonStartInfo(
+            reuseRawRun = reuseRaw;
+            string arguments =
                 Quote(scriptPath) +
                 " --profile " + Quote(profileDir) +
                 " --output-dir " + Quote(currentRunDir) +
-                " --serve-after-complete 0"
-            );
+                " --serve-after-complete 0";
+            if (reuseRaw)
+            {
+                arguments += " --reuse-raw --no-setup-page --no-wait-export";
+            }
+            ProcessStartInfo info = PythonStartInfo(arguments);
             AppendLog("启动命令：" + info.FileName + " " + info.Arguments);
 
             flowProcess = new Process();
@@ -1375,17 +1385,32 @@ namespace GuanshitaiLauncher
                 primaryButton.Enabled = true;
                 primaryButton.Focus();
                 reportButton.Enabled = false;
-                stageRail.CurrentStage = 0;
                 stageRail.Completed = false;
                 statusTimer.Start();
-                UpdateVisual(
-                    "正在启动",
-                    "连接 DeepSeek 与浏览器",
-                    "首次运行会先打开本机配置页；填写自己的 Key 后会自动进入扫码扫描。",
-                    5,
-                    0,
-                    Palette.Lime
-                );
+                if (reuseRawRun)
+                {
+                    stageRail.CurrentStage = 1;
+                    UpdateVisual(
+                        "正在复用原始数据",
+                        "正在建立统一数据口径",
+                        "已跳过扫码和浏览器采集，直接使用本机原始快照重新计算诊断。",
+                        71,
+                        1,
+                        Palette.Lime
+                    );
+                }
+                else
+                {
+                    stageRail.CurrentStage = 0;
+                    UpdateVisual(
+                        "正在启动",
+                        "连接 DeepSeek 与浏览器",
+                        "首次运行会先打开本机配置页；填写自己的 Key 后会自动进入扫码扫描。",
+                        5,
+                        0,
+                        Palette.Lime
+                    );
+                }
             }
             catch (Exception ex)
             {
@@ -1478,6 +1503,66 @@ namespace GuanshitaiLauncher
             }
         }
 
+        private void ReportButtonClick(object sender, EventArgs e)
+        {
+            if (!string.IsNullOrEmpty(recoveryDir))
+            {
+                StartRecovery();
+                return;
+            }
+            OpenReport();
+        }
+
+        private static bool HasReusableRaw(string directory)
+        {
+            if (string.IsNullOrWhiteSpace(directory))
+            {
+                return false;
+            }
+            return File.Exists(Path.Combine(directory, "raw", "home.json"))
+                && File.Exists(Path.Combine(directory, "raw", "overview.json"));
+        }
+
+        private void StartRecovery()
+        {
+            if (isRunning || !HasReusableRaw(recoveryDir))
+            {
+                recoveryDir = null;
+                reportButton.Text = "打开最近报告";
+                return;
+            }
+            string directory = recoveryDir;
+            recoveryDir = null;
+            reportButton.Text = "打开最近报告";
+            reportButton.Enabled = false;
+            primaryButton.Enabled = false;
+            string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            currentRunDir = directory;
+            currentLogPath = Path.Combine(logsDir, "launcher-recovery-" + stamp + ".log");
+            profileDir = Path.Combine(profilesRoot, "reuse-" + stamp + "-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            Directory.CreateDirectory(profileDir);
+            lastProgress = 71;
+            lastState = "";
+            lastPhase = "";
+            lastDetail = "";
+            setupOpened = false;
+            stopRequested = false;
+            stageUrl = null;
+            reportUrl = null;
+            isRunning = true;
+            AppendLog("================================================================");
+            AppendLog("复用已有原始数据，不重新打开抖音扫码：" + currentRunDir);
+            UpdateVisual(
+                "正在复用原始数据",
+                "重新执行数据标准化",
+                "已跳过扫码和浏览器采集，使用本机保存的原始快照；有官方30天导出时也会一并接入。",
+                71,
+                1,
+                Palette.Lime
+            );
+            LaunchFlowProcess(true);
+        }
+
         private static string Quote(string value)
         {
             return "\"" + value + "\"";
@@ -1530,6 +1615,19 @@ namespace GuanshitaiLauncher
                 if (!setupOpened && !string.IsNullOrEmpty(stageUrl))
                 {
                     OpenUrl(stageUrl);
+                }
+                if (reuseRawRun)
+                {
+                    stageRail.CurrentStage = 1;
+                    UpdateVisual(
+                        "正在复用原始数据",
+                        "正在重新生成诊断报告",
+                        "已跳过扫码和浏览器采集，将直接从原始快照生成标准化数据与最终报告。",
+                        71,
+                        1,
+                        Palette.Lime
+                    );
+                    return;
                 }
                 stageRail.CurrentStage = 1;
                 UpdateVisual(
@@ -1656,6 +1754,12 @@ namespace GuanshitaiLauncher
                 AppendLog("读取失败状态出错：" + ex.Message);
             }
             SetError(phase, detail);
+            if (HasReusableRaw(currentRunDir))
+            {
+                recoveryDir = currentRunDir;
+                reportButton.Text = "复用原始数据";
+                reportButton.Enabled = true;
+            }
         }
 
         private void StatusTimerTick(object sender, EventArgs e)
@@ -1768,6 +1872,9 @@ namespace GuanshitaiLauncher
             primaryButton.Text = "扫描新账号";
             primaryButton.Danger = false;
             primaryButton.Enabled = true;
+            recoveryDir = null;
+            reuseRawRun = false;
+            reportButton.Text = "打开最近报告";
             reportButton.Enabled = true;
             stageRail.CurrentStage = 3;
             stageRail.Completed = true;

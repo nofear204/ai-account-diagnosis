@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -12,6 +13,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class ReportBundleTests(unittest.TestCase):
     def test_render_includes_particle_and_planet_pages(self) -> None:
+        child_env = os.environ.copy()
+        child_env["PYTHONUTF8"] = "1"
+        child_env["PYTHONIOENCODING"] = "utf-8"
         with tempfile.TemporaryDirectory() as temp:
             diagnosis = Path(temp) / "diagnosis.json"
             report_dir = Path(temp) / "report"
@@ -27,6 +31,7 @@ class ReportBundleTests(unittest.TestCase):
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
+                env=child_env,
             )
             subprocess.run(
                 [
@@ -40,6 +45,7 @@ class ReportBundleTests(unittest.TestCase):
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
+                env=child_env,
             )
 
             self.assertTrue((report_dir / "index.html").is_file())
