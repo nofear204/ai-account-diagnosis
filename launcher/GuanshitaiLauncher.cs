@@ -1620,10 +1620,42 @@ namespace GuanshitaiLauncher
             primaryButton.Text = "重新诊断";
             primaryButton.Danger = false;
             primaryButton.Enabled = true;
-            SetError(
-                "诊断提前结束",
-                "诊断程序已退出（代码 " + exitCode + "）。请查看运行日志，再重新开始。"
-            );
+            ShowRunError(exitCode);
+        }
+
+        private void ShowRunError(int exitCode)
+        {
+            string phase = "诊断提前结束";
+            string detail = "诊断程序已退出（代码 " + exitCode + "）。请查看运行日志，再重新开始。";
+            try
+            {
+                string statusPath = Path.Combine(currentRunDir ?? "", "status.json");
+                if (!string.IsNullOrWhiteSpace(currentRunDir) && File.Exists(statusPath))
+                {
+                    string raw = File.ReadAllText(statusPath, Encoding.UTF8);
+                    JavaScriptSerializer serializer = new JavaScriptSerializer();
+                    Dictionary<string, object> data =
+                        serializer.Deserialize<Dictionary<string, object>>(raw);
+                    if (data != null)
+                    {
+                        object phaseValue;
+                        object detailValue;
+                        if (data.TryGetValue("phase", out phaseValue) && phaseValue != null)
+                        {
+                            phase = Convert.ToString(phaseValue);
+                        }
+                        if (data.TryGetValue("detail", out detailValue) && detailValue != null)
+                        {
+                            detail = Convert.ToString(detailValue);
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                AppendLog("读取失败状态出错：" + ex.Message);
+            }
+            SetError(phase, detail);
         }
 
         private void StatusTimerTick(object sender, EventArgs e)

@@ -30,7 +30,10 @@ def load_snapshot(path: Path) -> dict[str, Any]:
 def require(pattern: str, text: str, label: str, flags: int = re.S) -> re.Match[str]:
     match = re.search(pattern, text, flags)
     if not match:
-        raise ValueError(f"required field not found: {label}")
+        actual = re.sub(r"\s+", " ", text).strip()[:180]
+        raise ValueError(
+            f"required field not found: {label}; expected_pattern={pattern}; actual_text={actual}"
+        )
     return match
 
 
@@ -69,19 +72,40 @@ def home_period_metric(text: str, label: str) -> tuple[int | None, int | None, i
     return current, current - change, change
 
 
-def peer_metric(text: str, label: str) -> tuple[float, int, str]:
+def peer_metric(text: str, label: str) -> tuple[float | int | None, int | None, str]:
+    percent_labels = {"互动率", "完播率"}
     pattern = (
-        rf"{re.escape(label)}\s+([\d,.]+)%?"
-        r"\s*(?:\n(?:较好|优秀))?\s*\n(超过|低于)(\d+)%同类作者"
+        rf"{re.escape(label)}\s+([\d,.]+[万亿]?)\s*(%)?"
+        r"\s*(?:较好|优秀)?\s*(超过|低于)\s*(\d+)%同类作者"
     )
     match = re.search(pattern, text)
     if not match:
-        raise ValueError(f"required peer comparison not found: {label}")
-    value = float(match.group(1).replace(",", ""))
-    direction, comparison = match.group(2), int(match.group(3))
+        return None, None, ""
+    raw_value = match.group(1)
+    value = (
+        float(raw_value.replace(",", ""))
+        if match.group(2) == "%" or label in percent_labels
+        else parse_count(raw_value)
+    )
+    direction, comparison = match.group(3), int(match.group(4))
     percentile = comparison if direction == "超过" else 100 - comparison
     word = "高于" if direction == "超过" else "低于"
     return value, percentile, f"后台显示：{word} {comparison}% 同类作者"
+
+
+def extract_audience_threshold(overview_text: str, supplemental_text: str = "") -> int | None:
+    patterns = (
+        r"粉丝数达到\s*(\d+)\s*(?:人)?可查看粉丝画像",
+        r"粉丝量未达到\s*(\d+)\s*[，,]\s*暂无热词分析",
+        r"粉丝数未达到\s*(\d+)",
+        r"粉丝数首次达到\s*(\d+)",
+    )
+    for scope in (overview_text, supplemental_text):
+        for pattern in patterns:
+            match = re.search(pattern, scope)
+            if match:
+                return int(match.group(1))
+    return None
 
 
 def content_highlights(text: str) -> list[dict[str, Any]]:
@@ -711,11 +735,12 @@ def build_account(
     account_sections = [section for section in sections if _section_scope(section) == "account"]
     work_sections = [section for section in sections if _section_scope(section) == "work"]
     works = extract_work_analyses(sections)
+    supplemental_text = "\n".join(str(section.get("visible_text") or "") for section in sections)
 
     name, handle = extract_identity(home_text)
     bio_match = re.search(r"抖音号：[^\n]+\n(.+?)\n关注\n", home_text, re.S)
     bio = bio_match.group(1).strip() if bio_match else ""
-    total_likes = integer(r"获赞\s*\n?\s*(\d+)", home_text, "profile total likes")
+    total_likes = integer(r"获赞\s*\n?\s*([\d,.]+万?)", home_text, "profile total likes")
 
     period = require(r"统计周期：(\d{4}-\d{2}-\d{2}) 至 (\d{4}-\d{2}-\d{2})", overview_text, "reporting period")
     period_start, period_end = period.groups()
@@ -732,19 +757,23 @@ def build_account(
 
     total_followers = integer(r"总粉丝量\s*\n\s*([\d,.]+万?)", overview_text, "total followers")
     net_followers = integer(r"粉丝净增\s*\n\s*([\d,.]+万?)", overview_text, "net followers")
-    returning_followers = integer(r"回访粉丝量\s*\n\s*([\d,.]+万?)", overview_text, "returning followers")
+    returning_followers = optional_count_after(overview_text, "回访粉丝量")
     followers_gained = optional_count_after(overview_text, "吸粉量")
     followers_lost = optional_count_after(overview_text, "脱粉量")
-    detailed_posts = integer(r"投稿量\s*\n\s*([\d,.]+万?)", overview_text, "published posts")
-    detailed_views = integer(r"总播放量\s*\n\s*([\d,.]+万?)", overview_text, "total views")
-    likes = integer(r"总点赞量\s*\n\s*([\d,.]+万?)", overview_text, "likes")
-    shares = integer(r"总分享量\s*\n\s*([\d,.]+万?)", overview_text, "shares")
-    comments = integer(r"总评论量\s*\n\s*([\d,.]+万?)", overview_text, "comments")
+    detailed_posts = optional_count_after(overview_text, "投稿量")
+    if detailed_posts is None and isinstance(posts_value, (int, float)):
+        detailed_posts = int(posts_value)
+    detailed_views = optional_count_after(overview_text, "总播放量")
+    if detailed_views is None and isinstance(views_value, (int, float)):
+        detailed_views = int(views_value)
+    likes = optional_count_after(overview_text, "总点赞量")
+    shares = optional_count_after(overview_text, "总分享量")
+    comments = optional_count_after(overview_text, "总评论量")
     five_second_completion = optional_decimal(r"5秒完播率\s*\n?\s*([\d.]+)%", overview_text)
     two_second_bounce = optional_decimal(r"2秒跳出率\s*\n?\s*([\d.]+)%", overview_text)
     cover_click = optional_decimal(r"封面点击率\s*\n?\s*([\d.]+)%", overview_text)
     average_watch_seconds = optional_decimal(r"平均播放时长\s*\n?\s*([\d.]+)s", overview_text)
-    audience_threshold = integer(r"粉丝数达到\s*(\d+)\s*可查看粉丝画像", overview_text, "audience threshold")
+    audience_threshold = extract_audience_threshold(overview_text, supplemental_text)
 
     account_charts: dict[str, list[dict[str, Any]]] = {}
     for chart_source in [overview, *account_sections]:
@@ -791,7 +820,11 @@ def build_account(
         work_weight,
         limit=12,
     )
-    fan_portrait_gated = total_followers < audience_threshold or "可查看粉丝画像" in overview_text
+    fan_portrait_gated = (
+        (audience_threshold is not None and total_followers < audience_threshold)
+        or "可查看粉丝画像" in overview_text
+        or "可查看粉丝画像" in supplemental_text
+    )
     if not fan_portrait_gated and account_charts:
         audience_source = "抖音创作者中心·账号粉丝画像"
         genders = [
@@ -937,6 +970,11 @@ def build_account(
     if views_previous is not None:
         trend.append({"week": "前7日", "views": views_previous, "followers": followers_previous})
     trend.append({"week": "本期", "views": views_current, "followers": net_followers})
+    threshold_detail = (
+        f"后台提示粉丝数达到 {audience_threshold} 后才提供账号级粉丝画像，当前总粉丝量为 {total_followers}。"
+        if audience_threshold is not None
+        else f"本次页面未出现粉丝画像门槛文案，当前总粉丝量为 {total_followers}。"
+    )
 
     return {
         "schema_version": 1,
@@ -962,7 +1000,7 @@ def build_account(
             "label": "号主授权后台",
             "detail": (
                 f"来自号主本人现场扫码登录后的抖音创作者中心可见页面。统计周期为 {period_start} 至 {period_end}；"
-                f"后台提示粉丝数达到 {audience_threshold} 后才提供账号级粉丝画像，当前总粉丝量为 {total_followers}。"
+                f"{threshold_detail}"
                 f"已自动展开近期 {len(works)} 条作品的总览、流量分析、观众分析和评论热词页，"
                 "作品级观众分析不等同于账号粉丝画像。"
             ),
@@ -1000,7 +1038,7 @@ def build_account(
                 "period": period_slug,
             },
             "avg_completion_rate": {
-                "value": round(completion_percent / 100, 4),
+                "value": None if completion_percent is None else round(completion_percent / 100, 4),
                 "unit": "ratio",
                 "peer_percentile": completion_percentile,
                 "peer_note": completion_note,
@@ -1008,7 +1046,7 @@ def build_account(
                 "period": period_slug,
             },
             "engagement_rate": {
-                "value": round(interaction_percent / 100, 4),
+                "value": None if interaction_percent is None else round(interaction_percent / 100, 4),
                 "unit": "ratio",
                 "peer_percentile": interaction_percentile,
                 "peer_note": interaction_note,
@@ -1144,16 +1182,24 @@ def build_account(
             "regions": regions,
             "note": (
                 (
-                    f"账号级粉丝画像仍需粉丝数达到 {audience_threshold}（当前 {total_followers}）；"
-                    f"本页受众结构由近期 {len(works)} 条作品的官方观众分析按播放量加权汇总，不等同于账号粉丝画像。"
+                    (
+                        f"账号级粉丝画像仍需粉丝数达到 {audience_threshold}（当前 {total_followers}）；"
+                        if audience_threshold is not None
+                        else "账号级粉丝画像未在本次页面出现；"
+                    )
+                    + f"本页受众结构由近期 {len(works)} 条作品的官方观众分析按播放量加权汇总，不等同于账号粉丝画像。"
                 )
                 if audience_is_aggregated and fan_portrait_gated
                 else (
                     "来自号主授权后台的账号级粉丝画像。"
                     if not audience_is_aggregated and (ages or interests or genders or regions)
                     else (
-                        f"抖音后台提示：粉丝数达到 {audience_threshold} 可查看粉丝画像。"
-                        f"当前总粉丝量为 {total_followers}，且未读取到可汇总的作品观众分析。"
+                        (
+                            f"抖音后台提示：粉丝数达到 {audience_threshold} 可查看粉丝画像。"
+                            if audience_threshold is not None
+                            else "本次页面未出现粉丝画像门槛文案。"
+                        )
+                        + f"当前总粉丝量为 {total_followers}，且未读取到可汇总的作品观众分析。"
                     )
                 )
             ),

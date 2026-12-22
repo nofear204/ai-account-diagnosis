@@ -47,18 +47,90 @@ def find_latest_export(downloads: Path, since: float = 0.0) -> Path | None:
     return None
 
 
-def run(command: list[str], status_file: Path | None = None) -> None:
-    result = subprocess.run(command, check=False)
-    if result.returncode != 0:
+SCRIPT_STAGES = {
+    "collect_douyin_pair": "账号数据采集",
+    "normalize_douyin": "数据标准化",
+    "import_douyin_daily": "30天导出解析",
+    "diagnose": "诊断计算",
+    "validate_report": "报告校验",
+    "render_report": "报告渲染",
+}
+
+
+def stage_name(command: list[str]) -> str:
+    if len(command) > 1:
+        stem = Path(str(command[1])).stem
+        if stem in SCRIPT_STAGES:
+            return SCRIPT_STAGES[stem]
+    return "自动处理"
+
+
+def read_status_context(status_file: Path | None) -> tuple[int, int, str]:
+    if status_file is None:
+        return 0, 0, ""
+    try:
+        data = json.loads(status_file.expanduser().read_text(encoding="utf-8"))
+        return (
+            max(0, min(100, int(data.get("progress") or 0))),
+            max(0, min(3, int(data.get("step") or 0))),
+            str(data.get("phase") or ""),
+        )
+    except Exception:
+        return 0, 0, ""
+
+
+def run(
+    command: list[str],
+    status_file: Path | None = None,
+    error_grace_seconds: float = 1.5,
+) -> None:
+    process = subprocess.Popen(
+        command,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    tail: list[str] = []
+    if process.stdout is not None:
+        try:
+            for line in process.stdout:
+                print(line, end="", flush=True)
+                cleaned = line.strip()
+                if cleaned:
+                    tail.append(cleaned)
+                    tail = tail[-12:]
+        finally:
+            process.stdout.close()
+    returncode = process.wait()
+    if returncode != 0:
+        stage = stage_name(command)
+        progress, step, _ = read_status_context(status_file)
+        last_line = tail[-1] if tail else "未返回错误详情"
+        if len(last_line) > 260:
+            last_line = last_line[:257] + "..."
+        run_dir = status_file.expanduser().resolve().parent if status_file else Path.cwd()
+        detail = (
+            f"{stage}失败，采集到的原始数据已保留。{last_line} "
+            f"（退出码 {returncode}；记录目录：{run_dir}）"
+        )
         update_status(
             status_file,
             "error",
-            0,
-            "自动化扫描中止",
-            "未完成本次账号读取，请检查 Edge 中的登录、验证或页面状态。",
-            0,
+            progress,
+            f"{stage}失败",
+            detail,
+            step,
+            extra={
+                "error_stage": stage,
+                "exit_code": returncode,
+                "run_dir": str(run_dir),
+            },
         )
-        raise SystemExit(result.returncode)
+        if error_grace_seconds > 0:
+            time.sleep(error_grace_seconds)
+        raise SystemExit(returncode)
 
 
 def main() -> int:

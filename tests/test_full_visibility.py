@@ -15,7 +15,11 @@ from collect_douyin_pair import (  # noqa: E402
     _select_work_indexes,
     is_logged_in,
 )
-from normalize_douyin import build_account  # noqa: E402
+from normalize_douyin import (  # noqa: E402
+    build_account,
+    extract_audience_threshold,
+    peer_metric,
+)
 
 
 def snapshot(role: str, text: str, **extra) -> dict:
@@ -36,6 +40,53 @@ def snapshot(role: str, text: str, **extra) -> dict:
 
 
 class FullVisibilityTests(unittest.TestCase):
+    def test_peer_metrics_accept_wan_and_optional_audience_threshold(self) -> None:
+        value, percentile, note = peer_metric(
+            "播放量 1.97万\n优秀\n超过94%同类作者",
+            "播放量",
+        )
+        self.assertEqual(value, 19700)
+        self.assertEqual(percentile, 94)
+        self.assertIn("94%", note)
+        self.assertEqual(
+            peer_metric("播放量 2660\n较好\n超过60%同类作者", "播放量")[0],
+            2660,
+        )
+        percent, percent_rank, _ = peer_metric(
+            "互动率 0.8%\n低于66%同类作者",
+            "互动率",
+        )
+        self.assertAlmostEqual(percent, 0.8)
+        self.assertEqual(percent_rank, 34)
+        self.assertEqual(
+            extract_audience_threshold("", "粉丝量未达到1000，暂无热词分析"),
+            1000,
+        )
+        self.assertIsNone(peer_metric("互动率未显示", "互动率")[0])
+
+    def test_new_dashboard_wording_normalizes_without_failing(self) -> None:
+        overview = dict(self.overview)
+        overview["visible_text"] = (
+            self.overview["visible_text"]
+            .replace("播放量 100\n超过80%同类作者", "播放量 1.97万\n优秀\n超过94%同类作者")
+            .replace("互动率 2.0%\n超过60%同类作者", "互动率 0.8%\n低于66%同类作者")
+            .replace("粉丝数达到300可查看粉丝画像", "粉丝量未达到1000，暂无热词分析")
+        )
+        account = build_account(
+            self.home,
+            overview,
+            "COMPAT-001",
+            "职场技能",
+            "获得咨询",
+            "咨询",
+            "课程",
+            sections=[],
+        )
+        self.assertEqual(account["metrics"]["views"]["peer_percentile"], 94)
+        self.assertAlmostEqual(account["metrics"]["engagement_rate"]["value"], 0.008)
+        self.assertTrue(account["capture_summary"]["fan_portrait_gated"])
+        self.assertIn("1000", account["data_quality"]["detail"])
+
     def test_login_and_empty_dashboard_readiness_do_not_depend_on_sidebar_wording(self) -> None:
         home = {
             "visible_text": "账号总览\n统计周期\n近7日暂无作品\n播放量 0",

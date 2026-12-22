@@ -696,8 +696,8 @@
             });
           }
         } else if (status.state === "error") {
-          action.disabled = false;
-          action.textContent = "重新等待诊断";
+          action.disabled = true;
+          action.textContent = "原始数据已保留 · 可关闭此页";
         }
       }
 
