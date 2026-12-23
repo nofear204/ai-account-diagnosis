@@ -931,9 +931,10 @@
         const cy = height / 2;
         const size = Math.min(width, height);
         const baseR = size * 0.355;
+        const ringScale = Math.max(0.58, Math.min(1, size / 560));
         const breath = 1 + Math.sin(time * 0.55) * 0.012;
-        const strands = 12;
-        const points = 160;
+        const strands = 16;
+        const points = 180;
         glowCtx.clearRect(0, 0, width, height);
         glowCtx.save();
         glowCtx.translate(cx, cy);
@@ -942,17 +943,18 @@
         glowCtx.lineCap = "round";
         for (let s = 0; s < strands; s += 1) {
           const layer = s / (strands - 1);
-          const offset = (layer - 0.5) * size * 0.1;
-          const amp = baseR * (0.06 + 0.032 * Math.sin(s * 2.3 + 1));
+          const offset = (layer - 0.5) * size * 0.115;
+          const amp = baseR * (0.05 + 0.028 * Math.sin(s * 2.3 + 1));
           const waves = 3 + (s % 4);
           const drift = time * (0.55 + 0.14 * s) + s * 1.7;
           for (let pass = 0; pass < 3; pass += 1) {
             const halo = pass === 0;
             const wide = pass === 1;
-            glowCtx.lineWidth = halo ? 20 : wide ? 9 : 2.6;
-            glowCtx.globalAlpha = halo ? 0.022 : wide ? 0.055 : 0.7;
+            const hot = pass === 2 && s % 4 === 0;
+            glowCtx.lineWidth = (halo ? 34 : wide ? 15 : hot ? 1.05 : 2.7) * ringScale;
+            glowCtx.globalAlpha = halo ? 0.024 : wide ? 0.052 : hot ? 0.46 : 0.54;
             const buckets = new Map();
-            const step = halo ? 6 : wide ? 3 : 1;
+            const step = halo ? 4 : wide ? 2 : 1;
             for (let i = 0; i < points; i += step) {
               const t0 = (i / points) * TAU;
               const t1 = ((i + step) / points) * TAU;
@@ -971,7 +973,9 @@
             }
             for (const bucket of buckets.values()) {
               const c = bucket.color;
-              glowCtx.strokeStyle = "rgb(" + (c[0] | 0) + ", " + (c[1] | 0) + ", " + (c[2] | 0) + ")";
+              glowCtx.strokeStyle = hot
+                ? "rgba(255, 255, 255, 0.72)"
+                : "rgb(" + (c[0] | 0) + ", " + (c[1] | 0) + ", " + (c[2] | 0) + ")";
               glowCtx.beginPath();
               const segs = bucket.segs;
               for (let k = 0; k < segs.length; k += 4) {
@@ -988,13 +992,13 @@
           const c = ringColor((angle * 180) / Math.PI);
           glowCtx.globalAlpha = 0.5;
           glowCtx.strokeStyle = "rgb(" + (c[0] | 0) + ", " + (c[1] | 0) + ", " + (c[2] | 0) + ")";
-          glowCtx.lineWidth = 5;
+          glowCtx.lineWidth = 6.5 * ringScale;
           glowCtx.beginPath();
           glowCtx.arc(0, 0, baseR * breath, angle, angle + 0.4);
           glowCtx.stroke();
-          glowCtx.globalAlpha = 0.85;
+          glowCtx.globalAlpha = 0.75;
           glowCtx.strokeStyle = "rgba(255, 255, 255, 0.9)";
-          glowCtx.lineWidth = 1.6;
+          glowCtx.lineWidth = 1.7 * ringScale;
           glowCtx.beginPath();
           glowCtx.arc(0, 0, baseR * breath, angle + 0.08, angle + 0.3);
           glowCtx.stroke();
@@ -1022,8 +1026,8 @@
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
         if ("filter" in ctx) {
-          ctx.filter = "blur(18px)";
-          ctx.globalAlpha = 1;
+          ctx.filter = "blur(24px)";
+          ctx.globalAlpha = 0.7;
           ctx.drawImage(glow, 0, 0, width, height);
           ctx.filter = "none";
         }
@@ -1034,6 +1038,11 @@
 
       let rafId = 0;
       function loop(now) {
+        if (reducedMotion.matches) {
+          render(12.3);
+          rafId = 0;
+          return;
+        }
         render(now / 1000);
         rafId = window.requestAnimationFrame(loop);
       }
@@ -1058,9 +1067,10 @@
       reducedMotion.addEventListener("change", (event) => {
         if (event.matches) {
           window.cancelAnimationFrame(rafId);
+          rafId = 0;
           render(12.3);
         } else {
-          rafId = window.requestAnimationFrame(loop);
+          if (!rafId) rafId = window.requestAnimationFrame(loop);
         }
       });
     })();
