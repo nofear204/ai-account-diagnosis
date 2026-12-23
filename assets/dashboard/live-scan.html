@@ -884,6 +884,22 @@
         [318, [255, 158, 74]],
         [360, [255, 116, 64]]
       ];
+      const RAY_BURSTS = [
+        { center: -0.48, offset: 0.00, rays: 30, spread: 0.34, reach: 0.152 },
+        { center: 0.88, offset: 0.36, rays: 32, spread: 0.38, reach: 0.16 },
+        { center: 1.68, offset: 0.72, rays: 34, spread: 0.4, reach: 0.154 },
+        { center: 2.62, offset: 1.08, rays: 30, spread: 0.36, reach: 0.16 },
+        { center: 3.3, offset: 1.44, rays: 30, spread: 0.34, reach: 0.148 },
+        { center: 4.55, offset: 1.8, rays: 28, spread: 0.34, reach: 0.156 }
+      ];
+      const RAY_CYCLE = 2.56;
+      const RAY_DURATION = 0.24;
+      const RAY_STILL_TIME = 12.08;
+
+      function rayNoise(seed) {
+        const value = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+        return value - Math.floor(value);
+      }
 
       function ringColor(deg) {
         const d = ((deg % 360) + 360) % 360;
@@ -982,50 +998,71 @@
             }
           }
         }
-        // Radial plasma beams: straight light rays shoot inward from the ring edge.
-        const innerEdge = baseR * breath - size * 0.072;
-        const rayCount = 120;
+        // A color region suddenly fires a dense cluster of straight rays toward the center,
+        // then disappears before the next region fires.
+        const innerEdge = baseR * breath - size * 0.074;
         glowCtx.lineCap = "round";
-        for (let r = 0; r < rayCount; r += 1) {
-          const angle = (r / rayCount) * TAU + Math.sin(r * 12.9898) * 0.012;
-          const phase = time * 1.18 - angle + 0.18 + Math.sin(r * 12.9898) * 0.1;
-          const pulse = Math.pow(Math.max(0, Math.sin(phase)), 4.4);
-          if (pulse < 0.035) continue;
-          const reach = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(r * 2.17 + phase * 1.3));
-          const length = size * (0.018 + 0.058 * pulse * reach + 0.008 * reach);
-          const tipR = Math.max(baseR * 0.2, innerEdge - length);
-          const x0 = Math.cos(angle) * innerEdge;
-          const y0 = Math.sin(angle) * innerEdge;
-          const x1 = Math.cos(angle) * tipR;
-          const y1 = Math.sin(angle) * tipR;
-          const c = ringColor((angle * 180) / Math.PI);
-          const red = c[0] | 0;
-          const green = c[1] | 0;
-          const blue = c[2] | 0;
-          const beam = glowCtx.createLinearGradient(x0, y0, x1, y1);
-          beam.addColorStop(0, "rgba(" + red + ", " + green + ", " + blue + ", " + (0.78 * pulse) + ")");
-          beam.addColorStop(0.48, "rgba(" + red + ", " + green + ", " + blue + ", " + (0.34 * pulse) + ")");
-          beam.addColorStop(1, "rgba(" + red + ", " + green + ", " + blue + ", 0)");
+        for (let group = 0; group < RAY_BURSTS.length; group += 1) {
+          const burst = RAY_BURSTS[group];
+          const local = ((time - burst.offset) % RAY_CYCLE + RAY_CYCLE) % RAY_CYCLE;
+          if (local >= RAY_DURATION) continue;
+          const progress = local / RAY_DURATION;
+          const extension = 1 - Math.pow(1 - Math.min(1, local / 0.072), 4);
+          const fade = 1 - Math.pow(progress, 2.1);
+          const intensity = Math.min(1, local / 0.012) * fade;
+          if (intensity <= 0.012) continue;
+
+          const span = burst.spread * (0.72 + 0.28 * extension);
+          const maxReach = size * burst.reach * (0.76 + 0.24 * extension);
+          const source = ringColor((burst.center * 180) / Math.PI);
           glowCtx.globalAlpha = 1;
-          glowCtx.strokeStyle = beam;
-          glowCtx.lineWidth = (0.64 + 0.58 * pulse) * ringScale;
+          glowCtx.strokeStyle = "rgba(" + (source[0] | 0) + ", " + (source[1] | 0) + ", " + (source[2] | 0) + ", " + (0.56 * intensity) + ")";
+          glowCtx.lineWidth = 6.4 * ringScale;
           glowCtx.beginPath();
-          glowCtx.moveTo(x0, y0);
-          glowCtx.lineTo(x1, y1);
+          glowCtx.arc(0, 0, baseR * breath, burst.center - span * 0.5, burst.center + span * 0.5);
           glowCtx.stroke();
-          if (pulse > 0.52) {
-            const coreLength = length * (0.38 + 0.22 * pulse);
-            const cx1 = Math.cos(angle) * Math.max(tipR, innerEdge - coreLength);
-            const cy1 = Math.sin(angle) * Math.max(tipR, innerEdge - coreLength);
-            const core = glowCtx.createLinearGradient(x0, y0, cx1, cy1);
-            core.addColorStop(0, "rgba(255, 255, 255, " + (0.5 * pulse) + ")");
-            core.addColorStop(1, "rgba(255, 255, 255, 0)");
-            glowCtx.strokeStyle = core;
-            glowCtx.lineWidth = 0.55 * ringScale;
+
+          for (let ray = 0; ray < burst.rays; ray += 1) {
+            const normalized = ray / (burst.rays - 1) - 0.5;
+            const seed = group * 71 + ray;
+            const jitter = (rayNoise(seed) - 0.5) * 0.014;
+            const angle = burst.center + normalized * span + jitter;
+            const edgeProfile = 0.56 + 0.44 * Math.cos(normalized * Math.PI);
+            const length = maxReach * edgeProfile * (0.72 + 0.28 * rayNoise(seed + 19.4)) * extension;
+            if (length < 1) continue;
+            const tipR = innerEdge - length;
+            const x0 = Math.cos(angle) * innerEdge;
+            const y0 = Math.sin(angle) * innerEdge;
+            const x1 = Math.cos(angle) * tipR;
+            const y1 = Math.sin(angle) * tipR;
+            const c = ringColor((angle * 180) / Math.PI);
+            const red = c[0] | 0;
+            const green = c[1] | 0;
+            const blue = c[2] | 0;
+            const beamAlpha = (0.68 + 0.25 * rayNoise(seed + 41.8)) * intensity;
+            const beam = glowCtx.createLinearGradient(x0, y0, x1, y1);
+            beam.addColorStop(0, "rgba(" + red + ", " + green + ", " + blue + ", " + beamAlpha + ")");
+            beam.addColorStop(0.42, "rgba(" + red + ", " + green + ", " + blue + ", " + (beamAlpha * 0.48) + ")");
+            beam.addColorStop(1, "rgba(" + red + ", " + green + ", " + blue + ", 0)");
+            glowCtx.globalAlpha = 1;
+            glowCtx.strokeStyle = beam;
+            glowCtx.lineWidth = (0.62 + 0.58 * rayNoise(seed + 57.2)) * ringScale;
             glowCtx.beginPath();
             glowCtx.moveTo(x0, y0);
-            glowCtx.lineTo(cx1, cy1);
+            glowCtx.lineTo(x1, y1);
             glowCtx.stroke();
+            if ((ray + group) % 4 === 0) {
+              const coreTip = innerEdge - length * 0.42;
+              const core = glowCtx.createLinearGradient(x0, y0, Math.cos(angle) * coreTip, Math.sin(angle) * coreTip);
+              core.addColorStop(0, "rgba(255, 255, 255, " + (0.48 * intensity) + ")");
+              core.addColorStop(1, "rgba(255, 255, 255, 0)");
+              glowCtx.strokeStyle = core;
+              glowCtx.lineWidth = 0.52 * ringScale;
+              glowCtx.beginPath();
+              glowCtx.moveTo(x0, y0);
+              glowCtx.lineTo(Math.cos(angle) * coreTip, Math.sin(angle) * coreTip);
+              glowCtx.stroke();
+            }
           }
         }
         // Traveling glints along the ring.
@@ -1081,7 +1118,7 @@
       let rafId = 0;
       function loop(now) {
         if (reducedMotion.matches) {
-          render(12.3);
+          render(RAY_STILL_TIME);
           rafId = 0;
           return;
         }
@@ -1091,26 +1128,26 @@
 
       resize();
       if (reducedMotion.matches) {
-        render(12.3);
+        render(RAY_STILL_TIME);
       } else {
         rafId = window.requestAnimationFrame(loop);
       }
       if ("ResizeObserver" in window) {
         new ResizeObserver(() => {
           resize();
-          if (reducedMotion.matches) render(12.3);
+          if (reducedMotion.matches) render(RAY_STILL_TIME);
         }).observe(canvas);
       } else {
         window.addEventListener("resize", () => {
           resize();
-          if (reducedMotion.matches) render(12.3);
+          if (reducedMotion.matches) render(RAY_STILL_TIME);
         });
       }
       reducedMotion.addEventListener("change", (event) => {
         if (event.matches) {
           window.cancelAnimationFrame(rafId);
           rafId = 0;
-          render(12.3);
+          render(RAY_STILL_TIME);
         } else {
           if (!rafId) rafId = window.requestAnimationFrame(loop);
         }
