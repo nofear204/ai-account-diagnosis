@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -59,6 +61,32 @@ def main() -> int:
         encoding="utf-8",
         newline="\n",
     )
+
+    version_source = hashlib.sha256()
+    for filename in (
+        "styles.css",
+        "app.js",
+        "report-data.js",
+        "particle-stage.html",
+        "galaxy-demo.html",
+    ):
+        version_source.update((args.output / filename).read_bytes())
+    asset_version = version_source.hexdigest()[:12]
+
+    def stamp_assets(filename: str, assets: tuple[str, ...]) -> None:
+        path = args.output / filename
+        html = path.read_text(encoding="utf-8")
+        for asset in assets:
+            html = re.sub(
+                rf"{re.escape(asset)}(?:\?v=[^\"']*)?",
+                f"{asset}?v={asset_version}",
+                html,
+            )
+        path.write_text(html, encoding="utf-8", newline="\n")
+
+    stamp_assets("index.html", ("styles.css", "report-data.js", "app.js"))
+    stamp_assets("particle-stage.html", ("report-data.js",))
+
     print(f"Wrote {args.output / 'index.html'}")
     return 0
 

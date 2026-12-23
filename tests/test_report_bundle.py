@@ -64,6 +64,10 @@ class ReportBundleTests(unittest.TestCase):
             self.assertNotIn("重播扫描", report_html)
             self.assertIn('href="particle-stage.html"', galaxy_html)
             self.assertIn('href="index.html?reveal=1"', galaxy_html)
+            self.assertRegex(report_html, r'app\.js\?v=[0-9a-f]{12}"')
+            self.assertRegex(report_html, r'report-data\.js\?v=[0-9a-f]{12}"')
+            particle_html = (report_dir / "particle-stage.html").read_text(encoding="utf-8")
+            self.assertRegex(particle_html, r'report-data\.js\?v=[0-9a-f]{12}"')
 
 
 if __name__ == "__main__":
