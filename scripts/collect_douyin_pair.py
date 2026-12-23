@@ -759,7 +759,7 @@ def collect_pair(
                 if exported:
                     print(f"[auto] exported official 30-day metrics: {exported}", flush=True)
                 else:
-                    print("[auto] automatic export entry not found; upload fallback will be offered", flush=True)
+                    print("[auto] automatic export entry not found; captured data will be used", flush=True)
                     update_status(
                         status_file,
                         "scanning",

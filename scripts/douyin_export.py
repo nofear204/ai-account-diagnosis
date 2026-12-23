@@ -114,8 +114,8 @@ def export_daily_metrics(
 
     The caller must already be on the authorized Douyin data-overview page.
     Missing controls, a platform change, or a download failure return ``None`` so
-    the caller can fall back to a local upload instead of retrying around access
-    controls.
+    the caller can continue with already captured data instead of retrying around
+    access controls.
     """
 
     downloads = downloads.expanduser().resolve()

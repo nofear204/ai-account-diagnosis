@@ -154,7 +154,16 @@ def main() -> int:
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--daily-export", type=Path)
     parser.add_argument("--no-auto-export", action="store_true")
-    parser.add_argument("--no-wait-export", action="store_true")
+    parser.add_argument(
+        "--no-wait-export",
+        action="store_true",
+        help="deprecated compatibility flag; missing exports already continue automatically",
+    )
+    parser.add_argument(
+        "--wait-export-upload",
+        action="store_true",
+        help="debug only: pause for a manual Excel upload when automatic export is unavailable",
+    )
     parser.add_argument(
         "--max-work-details",
         type=int,
@@ -360,7 +369,7 @@ def main() -> int:
             )
             if export_path:
                 export_source = "auto"
-        if export_path is None and not args.no_wait_export:
+        if export_path is None and args.wait_export_upload and not args.no_wait_export:
             update_status(
                 status_file,
                 "needs_export",
@@ -396,6 +405,19 @@ def main() -> int:
                     "未加入30天导出，报告只展示已经取得的页面数据。",
                     1,
                 )
+        elif export_path is None:
+            update_status(
+                status_file,
+                "scanning",
+                73,
+                "自动继续基础报告",
+                "本轮没有可用的30天逐日导出，已自动使用当前抓取到的账号与作品数据继续生成报告，不等待人工上传。",
+                1,
+            )
+            print(
+                "[stage] automatic 30-day export unavailable; continuing with captured data",
+                flush=True,
+            )
 
         if export_path:
             rows = load_rows(export_path)
