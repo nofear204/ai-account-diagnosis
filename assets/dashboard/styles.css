@@ -3576,7 +3576,7 @@ body.is-reveal:not(.motion-audit):not(.is-instant) .guided-reveal.is-guided-visi
   .scan-overlay,
   .data-banner,
   .skip-link,
-  #replayButton,
+  #replayIntroButton,
   #printButton,
   #resetProgress,
   .text-link {

@@ -2031,18 +2031,6 @@
 
   function bindControls() {
     $("#skipScan").addEventListener("click", finishScan);
-    $("#replayButton").addEventListener("click", () => {
-      stopGuidedTour(true);
-      if (
-        document.body.classList.contains("is-reveal") &&
-        !document.body.classList.contains("is-instant") &&
-        !document.body.classList.contains("motion-audit")
-      ) {
-        document.body.classList.add("is-guided-tour");
-      }
-      window.scrollTo({ top: 0, behavior: "instant" });
-      window.setTimeout(playScan, 80);
-    });
     $("#printButton").addEventListener("click", () => window.print());
     $("#resetProgress").addEventListener("click", () => {
       saveProgress(new Set());

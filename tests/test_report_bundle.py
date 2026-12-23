@@ -56,6 +56,10 @@ class ReportBundleTests(unittest.TestCase):
             report_html = (report_dir / "index.html").read_text(encoding="utf-8")
             galaxy_html = (report_dir / "galaxy-demo.html").read_text(encoding="utf-8")
             self.assertIn('id="backToGalaxyButton" href="galaxy-demo.html"', report_html)
+            self.assertIn(
+                'id="replayIntroButton" href="particle-stage.html?next=galaxy-demo.html"',
+                report_html,
+            )
             self.assertIn("重播开场", report_html)
             self.assertNotIn("重播扫描", report_html)
             self.assertIn('href="particle-stage.html"', galaxy_html)
