@@ -265,9 +265,20 @@
     .replay[hidden] { display: none; }
     .replay:hover { color: var(--text); border-color: rgba(255, 255, 255, 0.3); }
     .replay:disabled { opacity: 0.55; cursor: wait; }
-    .report-link {
+    .top-nav {
+      display: flex;
+      align-items: center;
       align-self: center;
       flex: none;
+      gap: 8px;
+      pointer-events: auto;
+    }
+    .stage-link,
+    .report-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
       padding: 8px 16px;
       border: 1px solid rgba(204, 255, 77, 0.32);
       border-radius: 999px;
@@ -281,7 +292,11 @@
       pointer-events: auto;
       transition: color 200ms ease, border-color 200ms ease, background-color 200ms ease;
     }
+    .stage-link { border-color: rgba(255, 255, 255, 0.16); color: var(--muted); background: rgba(255, 255, 255, 0.04); }
+    .stage-link svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .stage-link:hover,
     .report-link:hover { color: var(--text); border-color: rgba(204, 255, 77, 0.65); background: rgba(204, 255, 77, 0.13); }
+    .stage-link:focus-visible,
     .report-link:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
 
     /* ---------- report context: headline, score delta, funnel, priorities ---------- */
@@ -519,6 +534,17 @@
       .panel.is-open { transform: translate(50%, -50%) scale(1); }
       .who__copy { display: none; }
     }
+    @media (max-width: 560px) {
+      .brand__copy small, .who { display: none; }
+      .brand__copy strong { font-size: 16px; letter-spacing: 0.02em; }
+      .top { gap: 10px; }
+      .top-nav { gap: 6px; }
+      .stage-link, .report-link { padding: 7px 10px; font-size: 11px; }
+    }
+    @media (max-width: 430px) {
+      .stage-link span { display: none; }
+      .stage-link { width: 32px; padding: 0; }
+    }
     @media (prefers-reduced-motion: reduce) {
       * { animation: none !important; transition: none !important; }
     }
@@ -540,7 +566,13 @@
     </div>
     <p class="headline" id="headline"></p>
     <button class="replay" id="replay" type="button" hidden>↻ 重播演示</button>
-    <a class="report-link" href="index.html?reveal=1" aria-label="进入完整文字报告">完整报告</a>
+    <nav class="top-nav" aria-label="页面导航">
+      <a class="stage-link" href="particle-stage.html" aria-label="返回三维诊断页" title="返回三维诊断页">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"></path><path d="m11 6-6 6 6 6"></path></svg>
+        <span>三维页</span>
+      </a>
+      <a class="report-link" href="index.html?reveal=1" aria-label="进入完整文字报告">完整报告</a>
+    </nav>
     <div class="who">
       <span class="who__copy">
         <strong id="whoName">变量增长实验室</strong>

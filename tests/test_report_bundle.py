@@ -53,6 +53,13 @@ class ReportBundleTests(unittest.TestCase):
             self.assertTrue((report_dir / "galaxy-demo.html").is_file())
             self.assertTrue((report_dir / "report.json").is_file())
             self.assertTrue((report_dir / "report-data.js").is_file())
+            report_html = (report_dir / "index.html").read_text(encoding="utf-8")
+            galaxy_html = (report_dir / "galaxy-demo.html").read_text(encoding="utf-8")
+            self.assertIn('id="backToGalaxyButton" href="galaxy-demo.html"', report_html)
+            self.assertIn("重播开场", report_html)
+            self.assertNotIn("重播扫描", report_html)
+            self.assertIn('href="particle-stage.html"', galaxy_html)
+            self.assertIn('href="index.html?reveal=1"', galaxy_html)
 
 
 if __name__ == "__main__":
