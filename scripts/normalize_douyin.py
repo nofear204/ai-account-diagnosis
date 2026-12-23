@@ -11,6 +11,8 @@ from typing import Any
 
 
 HOST = "creator.douyin.com"
+MISSING_COUNT_MARKERS = {"-", "--", "—", "–", "−", "/", "N/A", "#N/A", "暂无数据"}
+COUNT_TOKEN = r"(?:[+-]?[\d,.]+[万亿]?|--?|—|–|−|/|N/A|#N/A|暂无数据)"
 
 
 def load_snapshot(path: Path) -> dict[str, Any]:
@@ -75,7 +77,7 @@ def home_period_metric(text: str, label: str) -> tuple[int | None, int | None, i
 def peer_metric(text: str, label: str) -> tuple[float | int | None, int | None, str]:
     percent_labels = {"互动率", "完播率"}
     pattern = (
-        rf"{re.escape(label)}\s+([\d,.]+[万亿]?)\s*(%)?"
+        rf"{re.escape(label)}\s+([+-]?[\d,.]+[万亿]?)\s*(%)?"
         r"\s*(?:较好|优秀)?\s*(超过|低于)\s*(\d+)%同类作者"
     )
     match = re.search(pattern, text)
@@ -147,12 +149,15 @@ def load_sections(paths: list[Path]) -> list[dict[str, Any]]:
 
 def optional_count_after(text: str, label: str) -> int | None:
     match = re.search(
-        rf"{re.escape(label)}\s*(?:(?:\r?\n[ \t]*)+|[ \t]+)(-|[\d,.]+万?)",
+        rf"{re.escape(label)}\s*(?:(?:\r?\n[ \t]*)+|[ \t]+)({COUNT_TOKEN})",
         text,
+        re.I,
     )
-    if not match or match.group(1) == "-":
+    if not match or match.group(1).strip().upper() in {
+        marker.upper() for marker in MISSING_COUNT_MARKERS
+    }:
         return None
-    return parse_count(match.group(1))
+    return parse_count(match.group(1).strip())
 
 
 def optional_percent_after(text: str, label: str) -> float | None:
@@ -744,6 +749,7 @@ def build_account(
 
     period = require(r"统计周期：(\d{4}-\d{2}-\d{2}) 至 (\d{4}-\d{2}-\d{2})", overview_text, "reporting period")
     period_start, period_end = period.groups()
+    source_name = "抖音创作者中心·数据总览"
 
     views_value, views_percentile, views_note = peer_metric(overview_text, "播放量")
     interaction_percent, interaction_percentile, interaction_note = peer_metric(overview_text, "互动率")
@@ -753,10 +759,19 @@ def build_account(
 
     views_current, views_previous, _ = home_period_metric(home_text, "播放量")
     visits_current, visits_previous, _ = home_period_metric(home_text, "主页访问量")
-    _, followers_previous, _ = home_period_metric(home_text, "净增粉丝")
+    home_net_followers, followers_previous, _ = home_period_metric(home_text, "净增粉丝")
 
     total_followers = integer(r"总粉丝量\s*\n\s*([\d,.]+万?)", overview_text, "total followers")
-    net_followers = integer(r"粉丝净增\s*\n\s*([\d,.]+万?)", overview_text, "net followers")
+    net_followers = optional_count_after(overview_text, "粉丝净增")
+    if net_followers is None:
+        net_followers = optional_count_after(overview_text, "净增粉丝")
+    net_followers_source = source_name if net_followers is not None else ""
+    if net_followers is None and isinstance(follower_value, (int, float)):
+        net_followers = int(follower_value)
+        net_followers_source = source_name
+    if net_followers is None and home_net_followers is not None:
+        net_followers = home_net_followers
+        net_followers_source = "抖音创作者中心首页"
     returning_followers = optional_count_after(overview_text, "回访粉丝量")
     followers_gained = optional_count_after(overview_text, "吸粉量")
     followers_lost = optional_count_after(overview_text, "脱粉量")
@@ -914,11 +929,12 @@ def build_account(
 
     if views_current is None:
         views_current = detailed_views
-    if visits_current is None:
-        visits_current = 0
-    home_follow_rate = round(net_followers / visits_current, 6) if visits_current else None
+    home_follow_rate = (
+        round(net_followers / visits_current, 6)
+        if net_followers is not None and visits_current
+        else None
+    )
     period_slug = f"{period_start}/{period_end}"
-    source_name = "抖音创作者中心·数据总览"
 
     traffic_note = (
         f"已展开号主授权后台的近期 {len(works)} 条作品流量分析，并按作品播放量加权汇总；"
@@ -975,6 +991,15 @@ def build_account(
         if audience_threshold is not None
         else f"本次页面未出现粉丝画像门槛文案，当前总粉丝量为 {total_followers}。"
     )
+    missing_growth_detail = (
+        "数据总览没有提供可用的粉丝净增数值，本期粉丝变化保留为缺失；"
+        if net_followers is None
+        else (
+            "数据总览没有提供可用的粉丝净增数值，已改用创作者首页同期的净增粉丝；"
+            if net_followers_source == "抖音创作者中心首页"
+            else ""
+        )
+    )
 
     return {
         "schema_version": 1,
@@ -1001,6 +1026,7 @@ def build_account(
             "detail": (
                 f"来自号主本人现场扫码登录后的抖音创作者中心可见页面。统计周期为 {period_start} 至 {period_end}；"
                 f"{threshold_detail}"
+                f"{missing_growth_detail}"
                 f"已自动展开近期 {len(works)} 条作品的总览、流量分析、观众分析和评论热词页，"
                 "作品级观众分析不等同于账号粉丝画像。"
             ),
@@ -1018,9 +1044,17 @@ def build_account(
             },
             "followers": {
                 "current": total_followers,
-                "start": total_followers - net_followers,
+                **(
+                    {"start": total_followers - net_followers}
+                    if net_followers is not None
+                    else {}
+                ),
                 "unit": "count",
-                "source": source_name,
+                "source": (
+                    source_name
+                    if net_followers_source in {"", source_name}
+                    else f"{source_name}；净增来自{net_followers_source}"
+                ),
             },
             "posts": {
                 "published": detailed_posts,
@@ -1034,7 +1068,7 @@ def build_account(
                 "unit": "ratio",
                 "peer_percentile": follower_percentile,
                 "peer_note": follower_note,
-                "source": source_name,
+                "source": net_followers_source or source_name,
                 "period": period_slug,
             },
             "avg_completion_rate": {
@@ -1062,7 +1096,11 @@ def build_account(
             "homepage_follow_rate": {
                 "value": home_follow_rate,
                 "unit": "ratio",
-                "source": f"由主页访问 {visits_current} 与净增粉丝 {net_followers} 计算",
+                "source": (
+                    f"由主页访问 {visits_current} 与净增粉丝 {net_followers} 计算"
+                    if net_followers is not None
+                    else "净增粉丝未提供，无法计算主页关注转化"
+                ),
             },
             "likes": {"value": likes, "unit": "count", "source": source_name},
             "comments": {"value": comments, "unit": "count", "source": source_name},

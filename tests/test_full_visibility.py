@@ -18,6 +18,7 @@ from collect_douyin_pair import (  # noqa: E402
 from normalize_douyin import (  # noqa: E402
     build_account,
     extract_audience_threshold,
+    optional_count_after,
     peer_metric,
 )
 
@@ -63,6 +64,54 @@ class FullVisibilityTests(unittest.TestCase):
             1000,
         )
         self.assertIsNone(peer_metric("互动率未显示", "互动率")[0])
+
+    def test_missing_follower_delta_uses_home_metric_or_stays_missing(self) -> None:
+        self.assertIsNone(optional_count_after("粉丝净增\n--\n吸粉量\n0", "粉丝净增"))
+        self.assertEqual(optional_count_after("粉丝净增\n-2\n吸粉量\n0", "粉丝净增"), -2)
+
+        overview = dict(self.overview)
+        overview["visible_text"] = (
+            self.overview["visible_text"]
+            .replace("粉丝净增 4\n超过60%同类作者\n", "")
+            .replace("总粉丝量\n100\n粉丝净增\n4\n", "总粉丝量\n100\n粉丝净增\n--\n")
+        )
+        from_home = build_account(
+            self.home,
+            overview,
+            "PARTIAL-HOME-001",
+            "职场技能",
+            "获得咨询",
+            "咨询",
+            "课程",
+            sections=self.sections,
+        )
+        self.assertIn("start", from_home["metrics"]["followers"])
+        self.assertEqual(from_home["metrics"]["followers"]["start"], 96)
+        self.assertIn("创作者首页同期", from_home["data_quality"]["detail"])
+
+        home = dict(self.home)
+        home["visible_text"] = home["visible_text"].replace(
+            "净增粉丝\n4\n较前7日+1",
+            "净增粉丝\n--\n较前7日+1",
+        )
+        without_growth = build_account(
+            home,
+            overview,
+            "PARTIAL-NONE-001",
+            "职场技能",
+            "获得咨询",
+            "咨询",
+            "课程",
+            sections=self.sections,
+        )
+        self.assertNotIn("start", without_growth["metrics"]["followers"])
+        self.assertIsNone(without_growth["metrics"]["homepage_follow_rate"]["value"])
+        self.assertIn("保留为缺失", without_growth["data_quality"]["detail"])
+        report = build_report(without_growth)
+        growth = next(item for item in report["dimensions"] if item["id"] == "growth")
+        content = next(item for item in report["dimensions"] if item["id"] == "content")
+        self.assertIsNone(growth["score"])
+        self.assertIsNotNone(content["score"])
 
     def test_new_dashboard_wording_normalizes_without_failing(self) -> None:
         overview = dict(self.overview)
