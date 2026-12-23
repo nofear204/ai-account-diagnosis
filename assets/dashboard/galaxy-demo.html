@@ -610,6 +610,7 @@
     (async () => {
       const TAU = Math.PI * 2;
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+      const STILL = reduced.matches || new URLSearchParams(location.search).get("motion") === "1";
 
       // embedded sample report (out/full-demo/report/report.json) used when the page is not served next to a real one
       const DEMO_REPORT = {"schema_version":1,"meta":{"product_name":"观势台","report_id":"DEMO-20261217-001","generated_at":"2026-12-17T09:30:00+08:00","platform":"抖音","platform_code":"douyin","industry":"职场技能","period_start":"2026-11-17","period_end":"2026-12-16","data_mode":"synthetic_demo","data_label":"SAMPLE · 合成示例数据","data_detail":"账号指标、内容明细与行业参考值均为演示流程而合成，不代表真实账号或真实行业统计。","sources":[{"name":"账号经营演示数据","type":"synthetic","captured_at":"2026-12-17T09:30:00+08:00"},{"name":"内容明细演示数据","type":"synthetic","captured_at":"2026-12-17T09:30:00+08:00"},{"name":"职场技能参考基准","type":"synthetic_benchmark","captured_at":"2026-12-10T12:00:00+08:00","period":"演示周期","method":"按 2.5万–3.5万粉知识技能账号合成的演示参考值"}],"benchmark":{},"partial":false,"partial_note":"六个维度均具备评分所需数据。"},"account":{"name":"变量增长实验室","handle":"变量研究所","avatar_mark":"变","platform":"抖音","platform_code":"douyin","industry":"职场技能","offer":"数据分析实战课","goal":"30 天内获得 320 条有效咨询","period_start":"2026-11-17","period_end":"2026-12-16","report_id":"DEMO-20261217-001","previous_score":68.5},"score":{"total":74,"previous":68.5,"delta":5.5,"grade":"势能充足","max":100,"partial":false},"headline":"流量结构很强，但转化效率拖了后腿","executive_summary":"综合得分 74 分。可评分维度为：转化效率 58 分、定位清晰 67 分、内容表现 69 分、增长效率 79 分、受众匹配 79 分、流量结构 88 分。高意向观众已经出现，但从内容到咨询的最后一步缺少统一理由。","bottleneck_explanation":"先把“了解方法”接到“获得诊断”。高意向观众已经出现，但从内容到咨询的最后一步缺少统一理由。","watchouts":["先处理转化效率，每次只改一个环节并保留来源。","下一周期用同一口径复查，确认变化来自本次调整。","账号指标、内容明细与行业参考值均为演示流程而合成，不代表真实账号或真实行业统计。"],"narrative_author":"规则引擎","dimensions":[{"id":"content","name":"内容表现","weight":0.25,"score":69,"raw_score":69.5,"status":"watch","status_label":"待优化","summary":"内容有起量能力，但稳定停留与持续交付仍低于参考。","components":[{"name":"平均完播率","weight":0.45,"score":69.0,"value":0.326,"unit":"ratio","display":"32.6%","reference":"参考 37.8% · 头部 44.5%","peer_note":"","tone":"watch","source":"内容明细演示数据"},{"name":"互动率","weight":0.35,"score":72.3,"value":0.047,"unit":"ratio","display":"4.7%","reference":"参考 5.2% · 头部 6.8%","peer_note":"","tone":"near","source":"内容明细演示数据"},{"name":"更新完成度","weight":0.2,"score":65.5,"value":18.0,"unit":"count","display":"18","reference":"参考 22 · 头部 26","peer_note":"","tone":"watch","source":"内容明细演示数据"}]},{"id":"growth","name":"增长效率","weight":0.2,"score":79,"raw_score":78.6,"status":"healthy","status_label":"健康","summary":"关注规模继续扩大，主页关注承接仍有提升空间。","components":[{"name":"粉丝增长率","weight":0.4,"score":87.1,"value":0.0606621731723576,"unit":"ratio","display":"6.1%","reference":"参考 5.0% · 头部 8.0%","peer_note":"","tone":"good","source":"由账号期初与期末关注数计算"},{"name":"主页关注转化","weight":0.35,"score":71.1,"value":0.0533,"unit":"ratio","display":"5.3%","reference":"参考 6.0% · 头部 8.2%","peer_note":"","tone":"near","source":"账号经营演示数据"},{"name":"活跃粉丝占比","weight":0.25,"score":75.6,"value":0.68,"unit":"ratio","display":"68.0%","reference":"参考 72.0% · 头部 82.0%","peer_note":"","tone":"near","source":"账号经营演示数据"}]},{"id":"traffic","name":"流量结构","weight":0.15,"score":88,"raw_score":88.2,"status":"leader","status_label":"领先","summary":"搜索与回访形成了第二条流量通道，结构比单纯依赖推荐更健康。","components":[{"name":"搜索流量占比","weight":0.4,"score":91.1,"value":0.19,"unit":"ratio","display":"19.0%","reference":"参考 14.0% · 头部 23.0%","peer_note":"","tone":"good","source":"流量结构演示数据"},{"name":"回访观众占比","weight":0.3,"score":86.7,"value":0.34,"unit":"ratio","display":"34.0%","reference":"参考 30.0% · 头部 42.0%","peer_note":"","tone":"good","source":"流量结构演示数据"},{"name":"推荐流量占比","weight":0.3,"score":85.7,"value":0.62,"unit":"ratio","display":"62.0%","reference":"参考 58.0% · 头部 72.0%","peer_note":"","tone":"good","source":"流量结构演示数据"}]},{"id":"audience","name":"受众匹配","weight":0.15,"score":79,"raw_score":78.7,"status":"healthy","status_label":"健康","summary":"核心兴趣与账号定位基本一致，高意向行为还需要更清楚地识别。","components":[{"name":"核心兴趣占比","weight":0.45,"score":77.6,"value":0.66,"unit":"ratio","display":"66.0%","reference":"参考 68.0% · 头部 80.0%","peer_note":"","tone":"near","source":"受众兴趣演示数据"},{"name":"意向匹配","weight":0.35,"score":74.7,"value":0.7,"unit":"ratio","display":"70.0%","reference":"参考 75.0% · 头部 88.0%","peer_note":"","tone":"near","source":"高意向行为与课程定位匹配评估"},{"name":"核心年龄占比","weight":0.2,"score":88.0,"value":0.48,"unit":"ratio","display":"48.0%","reference":"参考 44.0% · 头部 54.0%","peer_note":"","tone":"good","source":"受众年龄演示数据"}]},{"id":"positioning","name":"定位清晰","weight":0.1,"score":67,"raw_score":67.3,"status":"watch","status_label":"待优化","summary":"专业标签清晰，购买理由与下一步行动没有形成同一个焦点。","components":[{"name":"核心选题占比","weight":0.35,"score":69.3,"value":0.52,"unit":"ratio","display":"52.0%","reference":"参考 60.0% · 头部 75.0%","peer_note":"","tone":"watch","source":"内容标签演示数据"},{"name":"简介清晰度","weight":0.25,"score":78.2,"value":0.88,"unit":"ratio","display":"88.0%","reference":"参考 90.0% · 头部 100.0%","peer_note":"","tone":"near","source":"主页信息人工评估"},{"name":"行动路径清晰度","weight":0.4,"score":58.8,"value":0.5,"unit":"ratio","display":"50.0%","reference":"参考 68.0% · 头部 88.0%","peer_note":"","tone":"risk","source":"主页与内容行动入口人工评估"}]},{"id":"conversion","name":"转化效率","weight":0.15,"score":58,"raw_score":57.6,"status":"critical","status_label":"风险","summary":"已有触达没有顺畅进入咨询或下一层行动。","components":[{"name":"咨询转化率","weight":0.7,"score":56.0,"value":0.14,"unit":"ratio","display":"14.0%","reference":"参考 20.0% · 头部 27.0%","peer_note":"","tone":"risk","source":"咨询登记演示数据"},{"name":"咨询目标完成","weight":0.3,"score":61.5,"value":246.0,"unit":"count","display":"246","reference":"参考 320 · 头部 378","peer_note":"","tone":"watch","source":"咨询登记演示数据"}]}],"evidence":[{"label":"周期播放","value":"128万","detail":"环比 +18.7%","tone":"good"},{"label":"咨询转化率","value":"14.0%","detail":"参考 20.0%","tone":"risk"},{"label":"净增关注","value":"+1,638","detail":"增长率 6.1%","tone":"good"}],"issues":[{"id":"conversion","title":"有增长，没接住","decision":"先把“了解方法”接到“获得诊断”","because":"高意向观众已经出现，但从内容到咨询的最后一步缺少统一理由。","evidence":"咨询转化率 14.0%，参考 20.0% · 头部 27.0%","score":58,"status":"critical","priority":"P0"},{"id":"positioning","title":"专业很清楚，购买理由不够清楚","decision":"让简介、置顶与高意向内容说同一件事","because":"观众知道账号懂方法，却不一定知道现在适合得到什么。","evidence":"行动路径清晰度 50.0%，参考 68.0% · 头部 88.0%","score":67,"status":"watch","priority":"P1"},{"id":"content","title":"能起量，稳定交付不足","decision":"保留有效题型，补足能带来咨询的连续内容","because":"播放有基础，但完播、互动和更新节奏都还没有形成稳定优势。","evidence":"更新完成度 18，参考 22 · 头部 26","score":69,"status":"watch","priority":"P1"},{"id":"audience","title":"人群不小，意向分层不够","decision":"把泛兴趣观众和高意向观众分开承接","because":"核心兴趣已经形成，但意图识别仍偏粗。","evidence":"意向匹配 70.0%，参考 75.0% · 头部 88.0%","score":79,"status":"healthy","priority":"P2"},{"id":"growth","title":"关注在涨，主页承接还可加强","decision":"让主页在十秒内给出关注理由","because":"新增关注延续增长，主页转化仍略低于参考。","evidence":"主页关注转化 5.3%，参考 6.0% · 头部 8.2%","score":79,"status":"healthy","priority":"P2"},{"id":"traffic","title":"流量结构仍有提升空间","decision":"放大已经有效的搜索与回访入口","because":"流量来源还有可以复制的第二条通道。","evidence":"推荐流量占比 62.0%，参考 58.0% · 头部 72.0%","score":88,"status":"leader","priority":"P2"}],"funnel":[{"label":"内容曝光","value":1280000.0,"display":"128万","from_start":1.0,"from_previous":null,"step_rate":"100%"},{"label":"主页访问","value":30720.0,"display":"3.07万","from_start":0.024,"from_previous":0.024,"step_rate":"2.4%"},{"label":"新增关注","value":1638.0,"display":"1,638","from_start":0.0013,"from_previous":0.0533,"step_rate":"5.3%"},{"label":"有效咨询","value":246.0,"display":"246","from_start":0.0002,"from_previous":0.1502,"step_rate":"15.0%"}],"funnel_note":"逐级转化只描述演示流程中的数据关系，不等同于平台归因模型。","traffic":{"sources":[{"label":"推荐流量","share":0.62,"tone":"primary"},{"label":"搜索流量","share":0.19,"tone":"signal"},{"label":"关注页","share":0.08,"tone":"muted"},{"label":"主页访问","share":0.06,"tone":"muted"},{"label":"其他","share":0.05,"tone":"muted"}],"note":"搜索占比高于参考值，说明方法型标题已经形成一部分主动需求。"},"audience":{"core_interest_share":{"value":0.66,"unit":"ratio","benchmark":0.68,"top_quartile":0.8,"source":"受众兴趣演示数据"},"intent_fit_score":{"value":0.7,"unit":"ratio","benchmark":0.75,"top_quartile":0.88,"source":"高意向行为与课程定位匹配评估"},"age_core_share":{"value":0.48,"unit":"ratio","benchmark":0.44,"top_quartile":0.54,"source":"受众年龄演示数据"},"ages":[{"label":"18–24","share":0.27},{"label":"25–34","share":0.48},{"label":"35–44","share":0.18},{"label":"其他","share":0.07}],"interests":[{"label":"数据分析","share":0.42,"aligned":true},{"label":"职场成长","share":0.24,"aligned":true},{"label":"副业变现","share":0.2,"aligned":false},{"label":"生活方式","share":0.14,"aligned":false}],"intents":[{"label":"在职转岗","share":0.39},{"label":"提升效率","share":0.33},{"label":"副业探索","share":0.19},{"label":"其他","share":0.09}]},"trend":[{"week":"W1","views":178000,"followers":251,"leads":31},{"week":"W2","views":204000,"followers":279,"leads":38},{"week":"W3","views":221000,"followers":304,"leads":42},{"week":"W4","views":229000,"followers":286,"leads":44},{"week":"W5","views":216000,"followers":244,"leads":39},{"week":"W6","views":232000,"followers":274,"leads":52}],"daily_trend":[{"date":"2026-11-17","views":42533,"followers":65,"leads":11},{"date":"2026-11-18","views":50329,"followers":75,"leads":12},{"date":"2026-11-19","views":50809,"followers":74,"leads":10},{"date":"2026-11-20","views":46555,"followers":63,"leads":7},{"date":"2026-11-21","views":42608,"followers":47,"leads":5},{"date":"2026-11-22","views":37766,"followers":35,"leads":5},{"date":"2026-11-23","views":30714,"followers":32,"leads":7},{"date":"2026-11-24","views":27206,"followers":39,"leads":9},{"date":"2026-11-25","views":32033,"followers":51,"leads":9},{"date":"2026-11-26","views":39999,"followers":59,"leads":8},{"date":"2026-11-27","views":43488,"followers":59,"leads":6},{"date":"2026-11-28","views":43165,"followers":49,"leads":4},{"date":"2026-11-29","views":42996,"followers":35,"leads":4},{"date":"2026-11-30","views":41181,"followers":26,"leads":6},{"date":"2026-12-01","views":35394,"followers":27,"leads":9},{"date":"2026-12-02","views":31176,"followers":38,"leads":11},{"date":"2026-12-03","views":35074,"followers":55,"leads":11},{"date":"2026-12-04","views":43899,"followers":68,"leads":10},{"date":"2026-12-05","views":50015,"followers":72,"leads":8},{"date":"2026-12-06","views":52675,"followers":66,"leads":7},{"date":"2026-12-07","views":54918,"followers":55,"leads":8},{"date":"2026-12-08","views":54290,"followers":47,"leads":10},{"date":"2026-12-09","views":47168,"followers":47,"leads":12},{"date":"2026-12-10","views":38433,"followers":56,"leads":12},{"date":"2026-12-11","views":36275,"followers":70,"leads":10},{"date":"2026-12-12","views":40176,"followers":81,"leads":7},{"date":"2026-12-13","views":43667,"followers":81,"leads":5},{"date":"2026-12-14","views":45679,"followers":71,"leads":5},{"date":"2026-12-15","views":49004,"followers":55,"leads":7},{"date":"2026-12-16","views":50775,"followers":40,"leads":11}],"content_highlights":[{"id":"C01","title":"我用一张表，找出团队最赚钱的客户","topic":"数据分析方法","published_at":"2026-11-19","format":"案例拆解","views":214000,"completion_rate":0.416,"engagement_rate":0.061,"new_followers":312,"qualified_leads":62,"signal":"高效转化"},{"id":"C02","title":"转行数据分析，先别急着学 Python","topic":"职场转型","published_at":"2026-11-25","format":"观点口播","views":233000,"completion_rate":0.288,"engagement_rate":0.044,"new_followers":209,"qualified_leads":19,"signal":"高意向，承接弱"},{"id":"C03","title":"为什么你的周报没人看","topic":"职场表达","published_at":"2026-12-01","format":"方法拆解","views":168000,"completion_rate":0.348,"engagement_rate":0.05,"new_followers":236,"qualified_leads":34,"signal":"稳定表现"},{"id":"C04","title":"三分钟做一张老板要的看板","topic":"数据可视化","published_at":"2026-12-05","format":"实操演示","views":183000,"completion_rate":0.351,"engagement_rate":0.056,"new_followers":189,"qualified_leads":38,"signal":"高收藏"},{"id":"C05","title":"领导最怕你已经会的 3 个函数","topic":"Excel 技巧","published_at":"2026-12-09","format":"清单口播","views":276000,"completion_rate":0.301,"engagement_rate":0.039,"new_followers":151,"qualified_leads":12,"signal":"流量高，关注弱"},{"id":"C06","title":"普通人做副业的一天","topic":"个人日常","published_at":"2026-12-12","format":"Vlog","views":89000,"completion_rate":0.257,"engagement_rate":0.031,"new_followers":44,"qualified_leads":2,"signal":"偏离定位"}],"benchmarks":[{"dimension":"内容表现","label":"平均完播率","value":"32.6%","reference":"参考 37.8% · 头部 44.5%","score":69.0,"tone":"watch"},{"dimension":"内容表现","label":"互动率","value":"4.7%","reference":"参考 5.2% · 头部 6.8%","score":72.3,"tone":"near"},{"dimension":"内容表现","label":"更新完成度","value":"18","reference":"参考 22 · 头部 26","score":65.5,"tone":"watch"},{"dimension":"增长效率","label":"粉丝增长率","value":"6.1%","reference":"参考 5.0% · 头部 8.0%","score":87.1,"tone":"good"},{"dimension":"增长效率","label":"主页关注转化","value":"5.3%","reference":"参考 6.0% · 头部 8.2%","score":71.1,"tone":"near"},{"dimension":"增长效率","label":"活跃粉丝占比","value":"68.0%","reference":"参考 72.0% · 头部 82.0%","score":75.6,"tone":"near"},{"dimension":"流量结构","label":"搜索流量占比","value":"19.0%","reference":"参考 14.0% · 头部 23.0%","score":91.1,"tone":"good"},{"dimension":"流量结构","label":"回访观众占比","value":"34.0%","reference":"参考 30.0% · 头部 42.0%","score":86.7,"tone":"good"},{"dimension":"流量结构","label":"推荐流量占比","value":"62.0%","reference":"参考 58.0% · 头部 72.0%","score":85.7,"tone":"good"},{"dimension":"受众匹配","label":"核心兴趣占比","value":"66.0%","reference":"参考 68.0% · 头部 80.0%","score":77.6,"tone":"near"},{"dimension":"受众匹配","label":"意向匹配","value":"70.0%","reference":"参考 75.0% · 头部 88.0%","score":74.7,"tone":"near"},{"dimension":"受众匹配","label":"核心年龄占比","value":"48.0%","reference":"参考 44.0% · 头部 54.0%","score":88.0,"tone":"good"},{"dimension":"定位清晰","label":"核心选题占比","value":"52.0%","reference":"参考 60.0% · 头部 75.0%","score":69.3,"tone":"watch"},{"dimension":"定位清晰","label":"简介清晰度","value":"88.0%","reference":"参考 90.0% · 头部 100.0%","score":78.2,"tone":"near"},{"dimension":"定位清晰","label":"行动路径清晰度","value":"50.0%","reference":"参考 68.0% · 头部 88.0%","score":58.8,"tone":"risk"},{"dimension":"转化效率","label":"咨询转化率","value":"14.0%","reference":"参考 20.0% · 头部 27.0%","score":56.0,"tone":"risk"},{"dimension":"转化效率","label":"咨询目标完成","value":"246","reference":"参考 320 · 头部 378","score":61.5,"tone":"watch"}],"benchmark_label":"合成参考基准","actions":{"headline":"7 天把流量接成咨询","priority_moves":[{"dimension":"conversion","title":"重写高意向内容的行动出口","evidence":"咨询转化率 14.0%，参考 20.0% · 头部 27.0%","change":"选 3 条高意向内容，在结尾统一使用“适合谁 + 能得到什么 + 评论「诊断」”的三句式，不再放多个分散入口。","check":"7 天后先看咨询转化率能否从 14.0% 回到 20.0%，同时保留内容播放与关注变化作对照。","rank":1,"impact":"最高杠杆"},{"dimension":"positioning","title":"统一主页与置顶三件套","evidence":"行动路径清晰度 50.0%，参考 68.0% · 头部 88.0%","change":"第一条置顶讲结果案例，第二条讲适合的人，第三条讲开始路径；主页简介只保留一个主行动入口。","check":"请 5 位目标观众复述“这个账号帮谁解决什么、下一步做什么”，至少 4 人能完整说出。","rank":2,"impact":"第二优先"},{"dimension":"content","title":"把选题收敛成三个可复用支柱","evidence":"更新完成度 18，参考 22 · 头部 26","change":"保留案例拆解、方法清单、实操演示三类，用同一结构各重做一条表现最好的内容，停止临时起意的泛主题。","check":"连续 7 天记录完播与互动变化，下一周期先做到从 18/22 的更新完成度回到目标附近。","rank":3,"impact":"第三优先"}],"days":[{"day":"D1","title":"锁住有效内容","task":"选出互动和咨询表现最好的 3 条内容，不改已经有效的选题与结构。"},{"day":"D2","title":"统一主页理由","task":"重写简介和 3 条置顶，让结果、适合人群与下一步只保留一个焦点。"},{"day":"D3","title":"改第一条行动出口","task":"重写第一条高意向内容结尾，统一使用评论「诊断」作为入口。"},{"day":"D4","title":"发布一条结果案例","task":"用真实过程与可验证细节说明方法，结尾重复同一个行动入口。"},{"day":"D5","title":"接住关键词","task":"准备「诊断」后的第一条回复，问清目标、现状和希望解决的问题。"},{"day":"D6","title":"复制第二条承接","task":"在另一条搜索型内容上做同样改动，保留发布时间与来源记录。"},{"day":"D7","title":"看咨询不看热闹","task":"对照 7 天前后转化；下一阶段总目标保持 320 条有效咨询，并记录哪项改动生效。"}]},"sources":[{"name":"账号经营演示数据","type":"synthetic","captured_at":"2026-12-17T09:30:00+08:00"},{"name":"内容明细演示数据","type":"synthetic","captured_at":"2026-12-17T09:30:00+08:00"},{"name":"职场技能参考基准","type":"synthetic_benchmark","captured_at":"2026-12-10T12:00:00+08:00","period":"演示周期","method":"按 2.5万–3.5万粉知识技能账号合成的演示参考值"}]};
@@ -780,6 +781,11 @@
         return c;
       }
 
+      // All dimensions share one orbit and one angular velocity so the six planets
+      // keep their even spacing around the ring for the entire session.
+      const ORBIT_RADIUS = 0.62;
+      const NARROW_ORBIT_RADIUS = 0.9;
+      const ORBIT_SPEED = 0.1;
       const planets = DIMENSIONS.map((dim, i) => ({
         ...dim,
         sprite: makeParticleSprite(dim.color),
@@ -789,9 +795,8 @@
           size: 0.18 + ((i + k) % 3) * 0.05,
           wob: Math.random() * TAU
         })),
-        orbit: 0.32 + i * 0.115,           // orbit radius factor of min(W,H)
-        angle: (i / DIMENSIONS.length) * TAU + 0.6,
-        speed: 0.16 - i * 0.016,            // inner planets orbit faster
+        angle: -Math.PI / 2 + (i / DIMENSIONS.length) * TAU,
+        speed: ORBIT_SPEED,
         ring: i === 2                        // one planet with a ring
       }));
 
@@ -823,14 +828,32 @@
         return Math.min(W * 0.44, Math.min(W * 0.47, H * 0.74) * overviewScale());
       }
 
+      function narrowFactor() {
+        return Math.max(0, Math.min(1, (1000 - W) / 610));
+      }
+
+      function orbitRadius() {
+        return ORBIT_RADIUS + (NARROW_ORBIT_RADIUS - ORBIT_RADIUS) * narrowFactor();
+      }
+
+      function orbitVerticalScale() {
+        return 0.42 + 0.18 * narrowFactor();
+      }
+
+      function overviewPlanetScale() {
+        const compact = 0.72 + 0.28 * Math.max(0, Math.min(1, (W - 390) / 610));
+        const zoomed = Math.max(0, Math.min(1, (cam.scale - 1) / 0.55));
+        return compact + (1 - compact) * zoomed;
+      }
+
       function planetWorld(p, t) {
         const size = fieldSize();
-        const R = p.orbit * size;
-        const a = p.angle + t * p.speed;
+        const R = orbitRadius() * size;
+        const a = p.angle + (STILL ? 0 : t * p.speed);
         const c = sceneCenter();
         return {
           x: c.x + Math.cos(a) * R,
-          y: c.y + Math.sin(a) * R * 0.42,
+          y: c.y + Math.sin(a) * R * orbitVerticalScale(),
           depth: Math.sin(a),
           a
         };
@@ -872,12 +895,12 @@
       function drawOrbit(p, t) {
         const c = sceneCenter();
         const size = fieldSize();
-        const R = p.orbit * size;
+        const R = orbitRadius() * size;
         ctx.beginPath();
         for (let i = 0; i <= 90; i += 1) {
           const a = (i / 90) * TAU;
           const wx = c.x + Math.cos(a) * R;
-          const wy = c.y + Math.sin(a) * R * 0.42;
+          const wy = c.y + Math.sin(a) * R * orbitVerticalScale();
           const s = worldToScreen(wx, wy);
           if (i === 0) ctx.moveTo(s.x, s.y);
           else ctx.lineTo(s.x, s.y);
@@ -913,7 +936,7 @@
       function drawPlanet(p, t, index) {
         const w = planetWorld(p, t);
         const s = worldToScreen(w.x, w.y);
-        const base = p.r * overviewScale() * cam.scale * (w.depth > 0 ? 1.06 : 0.9);
+        const base = p.r * overviewScale() * cam.scale * (w.depth > 0 ? 1.06 : 0.9) * overviewPlanetScale();
         if (s.x < -150 || s.x > W + 150 || s.y < -150 || s.y > H + 150) return;
         const presenting = isPresenting();
         const focused = index === focusIndex && presenting;
@@ -1330,6 +1353,15 @@
 
       // ---------- tour sequencing ----------
       function startTour() {
+        if (STILL) {
+          mode = "free";
+          phase = "free";
+          focusIndex = -1;
+          skip.classList.remove("is-visible");
+          hint.classList.add("is-visible");
+          paintDots();
+          return;
+        }
         mode = "tour";
         tourStep = -1;
         phase = "overview";
@@ -1466,7 +1498,7 @@
         if (focusActive) {
           drawOrbit(planets[focusIndex], t);
         } else {
-          for (const p of planets) drawOrbit(p, t);
+          drawOrbit(planets[0], t);
         }
 
         // draw planets back-to-front
