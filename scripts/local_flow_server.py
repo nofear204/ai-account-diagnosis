@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import socket
 import threading
 import time
 from collections.abc import Callable
@@ -17,6 +19,17 @@ from import_douyin_daily import load_rows
 
 
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+
+
+class ExclusiveThreadingHTTPServer(ThreadingHTTPServer):
+    """Bind one live flow to an exclusive localhost port on Windows."""
+
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self) -> None:
+        if os.name == "nt" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
 
 class FlowBridge:
@@ -183,7 +196,7 @@ class LocalFlowServer:
         last_error: OSError | None = None
         for port in candidates:
             try:
-                self.server = ThreadingHTTPServer(("127.0.0.1", port), HandlerContext)
+                self.server = ExclusiveThreadingHTTPServer(("127.0.0.1", port), HandlerContext)
                 self.port = int(self.server.server_address[1])
                 break
             except OSError as exc:
